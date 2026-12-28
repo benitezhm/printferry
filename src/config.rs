@@ -16,7 +16,7 @@ pub struct Printer {
     pub name: String,
     pub presets: Vec<Preset>,
 }
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct Preset {
     pub id: String,

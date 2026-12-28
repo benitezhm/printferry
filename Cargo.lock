@@ -419,6 +419,7 @@ dependencies = [
  "subtle",
  "tokio",
  "toml",
+ "tower",
 ]
 
 [[package]]

@@ -1,0 +1,195 @@
+'use strict';
+const byId = id => document.getElementById(id);
+const themeButtons = document.querySelectorAll('button[data-theme]');
+const system = matchMedia('(prefers-color-scheme: dark)');
+let theme = 'system';
+try { theme = localStorage.getItem('theme') || theme; } catch {}
+function paint() {
+  document.documentElement.dataset.theme = theme === 'system' ? (system.matches ? 'dark' : 'light') : theme;
+  themeButtons.forEach(b => b.setAttribute('aria-pressed', b.dataset.theme === theme));
+}
+themeButtons.forEach(b => b.onclick = () => {
+  theme = b.dataset.theme;
+  paint();
+  try { localStorage.setItem('theme', theme); } catch {}
+});
+system.addEventListener('change', paint);
+paint();
+
+function message(text, error = false) {
+  byId('message').textContent = text;
+  byId('message').classList.toggle('error', error);
+}
+async function request(path, body, key) {
+  const headers = {'X-CSRF-Token': document.body.dataset.csrf};
+  if (key) headers['Idempotency-Key'] = key;
+  const response = await fetch('/ui/' + path, {method: body === undefined ? 'GET' : 'POST', headers, body});
+  if (response.status === 401 && path !== 'login') location.reload();
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message);
+  return data;
+}
+const login = byId('login');
+if (login) {
+  login.onsubmit = async event => {
+    event.preventDefault();
+    const button = login.querySelector('button');
+    button.disabled = true;
+    button.textContent = 'Signing in…';
+    try {
+      await request('login', byId('password').value);
+      location.reload();
+    } catch (e) {
+      message(e.message, true);
+      button.disabled = false;
+      button.textContent = 'Sign in';
+    }
+  };
+} else {
+  start();
+}
+
+function start() {
+  const form = byId('print'), file = byId('file'), queue = byId('queue'), preset = byId('preset');
+  const copies = byId('copies'), send = byId('send'), drop = byId('drop'), jobs = byId('jobs');
+  const demo = document.body.dataset.demo === 'true';
+  const emptyHint = byId('hint').textContent;
+  let printers = [], limit = +file.dataset.limit * 1048576, key, sending = false, timer, delay = 2000, loading = false;
+  const selected = () => printers.find(p => p.id === queue.value);
+  const ready = () => selected()?.availability === 'accepting';
+  function controls() {
+    byId('minus').disabled = sending || +copies.value <= 1;
+    byId('plus').disabled = sending || +copies.value >= +copies.max;
+    send.disabled = sending || loading || !ready() || !file.files.length || !copies.validity.valid;
+    file.disabled = sending;
+    queue.disabled = sending || !printers.length;
+    preset.disabled = sending || !selected();
+    copies.disabled = sending;
+    byId('refresh').disabled = sending || loading;
+    send.querySelector('span').textContent = sending ? 'Uploading & submitting…' : 'Print document';
+  }
+  byId('plus').onclick = () => { copies.stepUp(); controls(); };
+  byId('minus').onclick = () => { copies.stepDown(); controls(); };
+  copies.oninput = controls;
+  byId('logout').onclick = async () => {
+    try { await request('logout', ''); location.reload(); }
+    catch (e) { message(e.message, true); }
+  };
+  function destination(keep) {
+    const p = selected(), previous = preset.value;
+    preset.replaceChildren(...(p?.presets || []).map(s => new Option(s.paper, s.id)));
+    if (keep && p?.presets.some(s => s.id === previous)) preset.value = previous;
+    const state = byId('availability');
+    state.textContent = ready() ? (demo ? 'Simulated' : 'Accepting jobs') : p?.availability === 'stopped' ? 'Stopped' : 'Unknown';
+    state.classList.toggle('error', !ready());
+    controls();
+  }
+  queue.onchange = () => destination(false);
+  function choose() {
+    const f = file.files[0];
+    message('');
+    if (f && (f.type !== 'application/pdf' || f.size > limit || !f.size)) {
+      message('Choose a non-empty PDF within the upload limit.', true);
+      file.value = '';
+    }
+    const current = file.files[0];
+    key = current ? crypto.randomUUID() : null;
+    byId('filename').textContent = current ? current.name : 'Drop your PDF here';
+    byId('hint').textContent = current ? 'PDF · ' + Math.ceil(current.size / 1024) + ' KB' : emptyHint;
+    drop.querySelector('.browse').textContent = current ? 'Change PDF' : 'Choose PDF';
+    controls();
+  }
+  file.onchange = choose;
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = e => {
+    e.preventDefault();
+    drop.classList.remove('over');
+    if (sending) return;
+    if (e.dataTransfer.files.length !== 1) return message('Drop one PDF at a time.', true);
+    file.files = e.dataTransfer.files;
+    choose();
+  };
+  function element(tag, text, cls = '') {
+    const el = document.createElement(tag);
+    el.className = cls;
+    el.textContent = text;
+    return el;
+  }
+  function display(list) {
+    jobs.replaceChildren();
+    if (!list.length) {
+      jobs.innerHTML = '<div class="empty"><svg><use href="#paper"/></svg><strong>No jobs yet</strong><span>Your recent print jobs will appear here.</span></div>';
+    }
+    for (const j of list) {
+      const row = element('div', '', 'job');
+      const p = printers.find(p => p.id === j.queue);
+      const paper = p?.presets.find(s => s.id === j.preset)?.paper || j.preset;
+      const name = element('div', '');
+      name.append(element('strong', (p?.name || j.queue) + (j.job_number ? ' · #' + j.job_number : ' · Unconfirmed')));
+      const time = new Date(j.created * 1000).toLocaleString(undefined, {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+      name.append(element('small', paper + ' · ' + j.copies + (j.copies === 1 ? ' copy' : ' copies') + ' · ' + time));
+      const style = ['unknown','aborted','canceled','stopped'].includes(j.status) ? 'error' : j.status === 'completed' ? '' : 'pending';
+      row.append(name, element('span', j.status, 'status ' + style));
+      jobs.append(row);
+    }
+  }
+  async function refresh(all = true) {
+    clearTimeout(timer);
+    if (loading || sending) return;
+    loading = true;
+    controls();
+    try {
+      if (all) {
+        const data = await request('printers');
+        limit = data.max_mib * 1048576;
+        printers = data.printers;
+        const previous = queue.value;
+        queue.replaceChildren(...printers.map(p => new Option(p.name, p.id)));
+        queue.value = printers.find(p => p.id === previous)?.id || printers.find(p => p.availability === 'accepting')?.id || printers[0].id;
+        destination(true);
+        delay = 2000;
+      }
+      const {jobs:list} = await request('jobs');
+      display(list);
+      if (!document.hidden && list.some(j => ['queued','processing','held'].includes(j.status))) {
+        timer = setTimeout(() => refresh(false), delay);
+        delay = Math.min(delay * 1.5, 30000);
+      }
+    } catch (e) {
+      if (all) { printers = []; destination(false); }
+      jobs.textContent = 'Unable to load jobs. Use Refresh to try again.';
+      if (!printers.length) queue.replaceChildren(new Option('Printers unavailable'));
+      message(e.message, true);
+    } finally { loading = false; controls(); }
+  }
+  byId('refresh').onclick = () => refresh();
+  document.onvisibilitychange = () => {
+    clearTimeout(timer);
+    if (!document.hidden && !sending) refresh();
+  };
+  form.onsubmit = async e => {
+    e.preventDefault();
+    if (send.disabled) return;
+    const body = new FormData(form);
+    sending = true;
+    controls();
+    clearTimeout(timer);
+    message('Checking PDF and submitting to ' + selected().name + '…');
+    try {
+      const job = await request('jobs', body, key);
+      file.value = '';
+      copies.value = '1';
+      choose();
+      message((demo ? 'Simulator' : 'CUPS') + ' accepted job #' + job.job_number + '.');
+    } catch (e) {
+      message(e instanceof TypeError || e instanceof SyntaxError ? 'Response lost. Check jobs before printing again.' : e.message, true);
+    } finally {
+      sending = false;
+      controls();
+      delay = 2000;
+      await refresh(false);
+    }
+  };
+  refresh();
+}

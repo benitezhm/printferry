@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PrintFerry</title>
+<link rel="stylesheet" href="/app.css"><script src="/app.js" defer></script>
+</head>
+<body data-demo="@demo" data-csrf="@csrf">
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10Z"/></symbol>
+<symbol id="system" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-4 0h8"/></symbol>
+<symbol id="printer" viewBox="0 0 24 24"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></symbol>
+<symbol id="refresh-icon" viewBox="0 0 24 24"><path d="M20 5v6h-6m6 0a8 8 0 1 0-1.4 6"/></symbol>
+<symbol id="paper" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5zM14 3v5h5M9 12h6m-6 4h4"/></symbol>
+<symbol id="exit" viewBox="0 0 24 24"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+</svg>
+<header><div class="wrap bar">
+<div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="currentColor" stroke="none"/><g stroke="white" stroke-width="2.2"><path d="M12 14V8h12v6M7 21l-1-7h24l-1 7M11 22v-4h14v4M7 26q3 2 6 0t6 0 6 0 5 0"/></g></svg>PrintFerry</div>
+<span class="mode">@mode</span>
+<div class="themes" role="group" aria-label="Theme">
+<button data-theme="light" title="Light" aria-label="Light theme"><svg><use href="#sun"/></svg></button>
+<button data-theme="dark" title="Dark" aria-label="Dark theme"><svg><use href="#moon"/></svg></button>
+<button data-theme="system" title="System" aria-label="System theme"><svg><use href="#system"/></svg></button>
+</div></div></header>
+<main class="wrap">@content</main>
+<noscript>Enable JavaScript for secure submission and job updates.</noscript>
+</body></html>

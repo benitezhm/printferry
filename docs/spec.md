@@ -1,6 +1,6 @@
 # PrintFerry — MVP specification
 
-Version: 0.1 (draft for review)  
+Version: 0.1 (software MVP)  
 Date: 2026-12-28
 
 ## 1. Product and target
@@ -11,7 +11,7 @@ The initial acceptance environment is Raspberry Pi Zero 2 W: ARM64 Linux, 512 MB
 
 Target users: a trusted small team, Raspberry Pi enthusiasts, and home users. No multi-tenant SaaS.
 
-## 2. Design decisions (proposed)
+## 2. Design decisions
 
 | Area | Decision |
 |---|---|
@@ -21,7 +21,7 @@ Target users: a trusted small team, Raspberry Pi enthusiasts, and home users. No
 | Printing | Existing local CUPS; initially use a narrow command adapter for submission and IPP or CUPS commands for inspection |
 | Deployment | One released binary plus configuration and systemd service; arm64 and x86_64 Linux |
 | Persistent state | No required database in v0.1; CUPS owns the queue. Minimal in-memory session and request-deduplication state |
-| Network | Loopback by default; configurable bind or trusted reverse proxy; no external CDN or telemetry |
+| Network | Loopback only with trusted reverse proxy for remote access; no external CDN or telemetry |
 | License | Apache-2.0, pending maintainer confirmation before first public release |
 | Repository | Personal GitHub account; never embed deployment credentials or customer data |
 
@@ -90,9 +90,9 @@ The printing layer owns the interaction with CUPS behind a testable trait.
 - Report printer availability honestly; unsupported offline/low-paper feedback should be unknown, not online.
 - Media size, scaling, rotation and margins come from the admin-approved preset and actual printer capabilities. 100 × 150 mm and 4 × 6 in (101.6 × 152.4 mm) are distinct formats. Never silently crop, rotate or fit a shipping label to the wrong media. Reject a mismatched PDF when page geometry is known; otherwise show a warning and require confirmation. Test orientation, dimensions, barcode scanning and quiet zones on actual stock. No untested common CUPS option name should be assumed to provide identical results for every printer.
 
-## 6. API draft
+## 6. API
 
-The final JSON schema will be committed with implementation.
+The v1 JSON contract is defined below.
 
 | Method | Route | Behaviour |
 |---|---|---|
@@ -165,3 +165,12 @@ Serve HTML from Rust with local CSS and minimal JavaScript for interaction. Keep
 The app holds one bounded multipart upload in memory and streams it to Poppler pdfinfo and lp over stdin. No app document directory or stale upload cleanup is needed. Require complete, unencrypted, portrait PDFs with verifiable matching MediaBox and CropBox on every page, zero origin and rotation (under 0.8 pt tolerance). Fail closed on inspection errors. This is structural inspection, not full rendering or sanitization. Each queue preset specifies a named stock and verified media keyword. Request one-sided output with print-scaling=none. Require a physical calibration before enabling a queue in production.
 
 Use local lpstat for scheduler acceptance, lp for submission and ipptool job attributes checked against the random job title for status. CLI calls run without a shell under prlimit with capped output and deadlines. Demo simulates acceptance and progresses to completion without invoking CUPS.
+
+### Runtime and API contract
+
+- Bind only 127.0.0.1. Use the exact configured origin, HTTPS for remote access. The service ignores forwarding headers. Demo requires an explicit flag and uses synthetic queues with the same validation, authentication and limits.
+- Browser login uses an operator password, an exact Origin check and a required custom header (no cross-origin preflight permission). Further browser writes require the session-specific random CSRF token as well. Up to 32 server sessions expire after eight hours. API routes only accept Authorization with a Bearer token. Global per-minute limits are eight login attempts, 30 submissions and 240 authenticated operations including login. One password verification, one upload and two inspection requests can run concurrently.
+- GET /readyz checks utility presence without scheduler details. GET /api/v1/printers returns demo (boolean), max_pages, max_mib, max_copies (integers) and printers (array). Each printer has id, name, availability (accepting, stopped or unknown) and presets (array of id, paper and media strings). Acceptance describes the scheduler only.
+- POST /api/v1/jobs requires exactly four multipart fields. Use file (application/pdf), queue and preset (configured IDs), and copies (positive integer within limit). Optional Idempotency-Key accepts 1–128 printable non-space ASCII bytes. A concurrent upload receives 429. Once recorded, the same key and payload return the original receipt, including ambiguous results. A different payload returns 409. Entries expire after 24 hours, eviction beyond 256 entries or restart, whichever comes first.
+- POST 202 and GET /api/v1/jobs/{id} return a job object. GET /api/v1/jobs returns an object with jobs (up to ten newest). The shared operator history covers this process only. Job fields are id (opaque string), job_number (scheduler or simulated integer, null when uncertain), created (Unix seconds), queue, preset, copies, demo, submission (accepted or unknown) and status (queued, held, processing, stopped, canceled, aborted, completed or unknown). The receipt starts at unknown until a GET observes the scheduler. Never interpret completed as physical confirmation.
+- Application errors carry error and message strings. Ambiguous submissions return 502 with error unknown and id when available. Request deadlines may return 504. Check job history and CUPS independently if a response is lost. No automatic replay.
