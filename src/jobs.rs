@@ -9,6 +9,7 @@ pub struct Entry {
     receipt: Arc<Receipt>,
     preset: String,
     copies: u8,
+    pages: usize,
     created: u64,
 }
 impl Entry {
@@ -19,6 +20,7 @@ impl Entry {
             "queue": self.receipt.queue,
             "preset": self.preset,
             "copies": self.copies,
+            "pages": self.pages,
             "created": self.created,
             "demo": demo,
             "submission": if number == 0 {"unknown"} else {"accepted"},
@@ -118,6 +120,33 @@ fn unknown(id: &str) -> Error {
         ),
     )
 }
+pub async fn inspect<A: Adapter>(
+    State(s): State<Shared<A>>,
+    req: Request,
+) -> Result<Json<Value>, Error> {
+    let _permit = s.upload.try_acquire().map_err(|_| busy())?;
+    if header(req.headers(), "content-type") != "application/pdf" {
+        return Err(error(
+            Code::UNSUPPORTED_MEDIA_TYPE,
+            "type",
+            "Choose a PDF file.",
+        ));
+    }
+    let pdf = axum::body::to_bytes(req.into_body(), s.cfg.max_mib * 1024 * 1024)
+        .await
+        .map_err(|_| too_large())?;
+    let papers: Vec<_> = s
+        .cfg
+        .printers
+        .iter()
+        .flat_map(|q| q.presets.iter().map(|p| p.paper))
+        .collect();
+    let (pages, paper) = inspect_pdf(&pdf, s.cfg.max_pages, &papers)
+        .await
+        .map_err(invalid)?;
+    Ok(Json(json!({"pages":pages,"paper":paper})))
+}
+
 pub async fn submit<A: Adapter + 'static>(
     State(s): State<Shared<A>>,
     h: HeaderMap,
@@ -212,7 +241,7 @@ pub async fn submit<A: Adapter + 'static>(
             };
         }
     }
-    validate(&pdf, p.paper, s.cfg.max_pages)
+    let pages = validate(&pdf, p.paper, s.cfg.max_pages)
         .await
         .map_err(invalid)?;
     if s.adapter.availability(&q.id).await != Availability::Accepting {
@@ -244,6 +273,7 @@ pub async fn submit<A: Adapter + 'static>(
                 start: Instant::now(),
             }),
             preset: settings.id,
+            pages,
             copies,
             created: SystemTime::now()
                 .duration_since(UNIX_EPOCH)

@@ -29,6 +29,9 @@ pub enum Paper {
     Label,
     #[serde(rename = "4 × 6 in")]
     Shipping,
+    A6,
+    #[serde(rename = "102.3 × 152 mm")]
+    Carrier,
     A4,
 }
 impl Paper {
@@ -36,6 +39,8 @@ impl Paper {
         match self {
             Self::Label => (283.465, 425.197),
             Self::Shipping => (288., 432.),
+            Self::A6 => (297.638, 419.528),
+            Self::Carrier => (290., 431.),
             Self::A4 => (595.276, 841.89),
         }
     }

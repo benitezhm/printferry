@@ -8,3 +8,6 @@ uploads/
 *.log
 *.key
 *.pem
+
+# Local shipping documents must never be committed.
+/fixtures/shipping-label*.pdf

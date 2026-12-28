@@ -20,6 +20,10 @@ Open [PrintFerry on loopback](http://127.0.0.1:8787) and use the temporary passw
 
 For real queues, read the [installation and operations guide](docs/operations.md). Only use calibrated media settings. A completed scheduler job does not confirm physical output.
 
+### Print several labels from one PDF
+
+Choose **Label printer** and drop a PDF. PrintFerry checks every page and selects the matching preset automatically. If the printer lacks that size, choose the suggested printer. If multiple presets match, choose one by ID. Try [two 290 × 431 pt labels](fixtures/carrier-pair.pdf) with **102.3 × 152 mm** or [five standard A6 labels](fixtures/a6-batch.pdf) with **A6** (105 × 148 mm). Leave **Copies of PDF** at **1** to print each page once. The entire document is one job, up to 25 pages by default. Recent jobs shows both pages and copies. Mixed sizes are rejected.
+
 ## Goals
 
 - Mobile-first PDF upload and explicit destination selection.

@@ -10,6 +10,8 @@ id = "Thermal"
 name = "Label printer"
 presets = [
   { id = "label", paper = "100 × 150 mm", media = "Custom.100x150mm" },
+  { id = "carrier", paper = "102.3 × 152 mm", media = "Custom.102.3x152mm" },
+  { id = "a6", paper = "A6", media = "A6" },
   { id = "shipping", paper = "4 × 6 in", media = "Custom.4x6in" }
 ]
 

@@ -24,10 +24,11 @@ Work in small, testable milestones. Commit each independently, with clear accept
 
 - [x] Operator auth, rate limiting, session expiry, CSRF and private deployment settings.
 - [x] Mobile-friendly UI, accessibility labels, upload, print preset, copy count and status view.
+- [x] Detect PDF size and page count before printing, select a unique preset and test queue changes in Chromium.
 - [x] Versioned API token authentication, idempotency and job routes.
 - [x] Tests: valid print, malformed/oversize PDF, invalid queue/preset, duplicate concurrent request, unknown submission outcome, auth and cross-origin cases.
 - [ ] Validate actual label dimensions and barcode readability on hardware.
-- [x] Include synthetic label, two-page, 4 × 6 in and A4 fixtures in the repository.
+- [x] Include synthetic label, two-page carrier, five-page A6, 4 × 6 in and A4 fixtures in the repository.
 
 ## M3 — Packaging and pilot
 
@@ -41,7 +42,7 @@ Work in small, testable milestones. Commit each independently, with clear accept
 
 ## Software verification
 
-Fedora x86_64 passed formatting, strict Clippy, ten Rust tests, a separate isolated cupsd null-queue test (including missing and disabled queues), release restart checks and the Chromium workflow. The sample unit passed systemd-analyze verify with the local executable path. The dependency license metadata was reviewed locally. Hosted CI and its advisory check remain pending. See [operations](operations.md) for limits and acceptance gaps.
+Fedora x86_64 passed formatting, strict Clippy, thirteen Rust tests, a separate isolated cupsd null-queue test (including missing and disabled queues), release restart checks and the Chromium workflow. The sample unit passed systemd-analyze verify with the local executable path. The dependency license metadata was reviewed locally. Hosted CI and its advisory check remain pending. See [operations](operations.md) for limits and acceptance gaps.
 
 ## Later
 

@@ -87,6 +87,9 @@ async fn guard<A: Adapter + 'static>(
         {
             return Err(busy());
         }
+        if path == "/ui/inspect" && !access.allow("inspections", 30) {
+            return Err(busy());
+        }
         if path.ends_with("/jobs") && req.method() == "POST" && !access.allow("uploads", 30) {
             return Err(busy());
         }
@@ -230,6 +233,7 @@ fn router<A: Adapter + 'static>(cfg: Config, auth: Credentials, adapter: A, demo
         )
         .route("/ui/logout", post(logout::<A>))
         .nest("/api/v1", routes.clone())
+        .route("/ui/inspect", post(jobs::inspect::<A>))
         .nest("/ui", routes)
         .layer(DefaultBodyLimit::max(limit))
         .layer(middleware::from_fn_with_state(s.clone(), guard::<A>))

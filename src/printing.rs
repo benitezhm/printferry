@@ -52,7 +52,17 @@ async fn run(path: &str, args: &[&str], input: &[u8]) -> Option<String> {
     .flatten()
 }
 
-pub async fn validate(pdf: &[u8], paper: Paper, limit: usize) -> Result<(), &'static str> {
+pub async fn validate(pdf: &[u8], paper: Paper, limit: usize) -> Result<usize, &'static str> {
+    inspect_pdf(pdf, limit, &[paper])
+        .await
+        .map(|(pages, _)| pages)
+}
+
+pub async fn inspect_pdf(
+    pdf: &[u8],
+    limit: usize,
+    papers: &[Paper],
+) -> Result<(usize, Paper), &'static str> {
     if !pdf.starts_with(b"%PDF-") || !pdf.trim_ascii_end().ends_with(b"%%EOF") {
         return Err("Choose a complete PDF file.");
     }
@@ -87,7 +97,7 @@ pub async fn validate(pdf: &[u8], paper: Paper, limit: usize) -> Result<(), &'st
     {
         return Err("Use an unencrypted PDF without scripts.");
     }
-    let (w, h) = paper.points();
+    let mut candidates = papers.to_vec();
     for n in 1..=count {
         let number = n.to_string();
         let page: Vec<_> = lines
@@ -99,24 +109,27 @@ pub async fn validate(pdf: &[u8], paper: Paper, limit: usize) -> Result<(), &'st
             let [line] = values[..] else {
                 return Err("Cannot verify page geometry.");
             };
-            let expected: &[f32] = if key == "rot:" {
-                &[0.]
-            } else {
-                &[0., 0., w, h]
-            };
-            if line.len() != 3 + expected.len()
-                || !line[3..]
-                    .iter()
-                    .zip(expected)
-                    .all(|(v, t)| v.parse::<f32>().is_ok_and(|x| (x - t).abs() < 0.8))
-            {
+            candidates.retain(|paper| {
+                let (w, h) = paper.points();
+                let expected: &[f32] = if key == "rot:" {
+                    &[0.]
+                } else {
+                    &[0., 0., w, h]
+                };
+                line.len() == 3 + expected.len()
+                    && line[3..]
+                        .iter()
+                        .zip(expected)
+                        .all(|(v, t)| v.parse::<f32>().is_ok_and(|x| (x - t).abs() < 0.8))
+            });
+            if candidates.is_empty() {
                 return Err(
-                    "Page size or rotation differs from the preset. Use matching portrait pages.",
+                    "No matching paper size. Use one supported portrait size for every page.",
                 );
             }
         }
     }
-    Ok(())
+    Ok((count, candidates[0]))
 }
 #[derive(Serialize, Clone, Copy, PartialEq, Debug)]
 #[serde(rename_all = "snake_case")]
@@ -292,6 +305,14 @@ mod tests {
             validate(pair, Paper::Label, 1).await,
             Err("PDF exceeds the page limit.")
         );
+    }
+    #[tokio::test]
+    async fn mixed_batch_rejects_last_page() {
+        let mut pdf = include_bytes!("../fixtures/carrier-pair.pdf").to_vec();
+        let width = b"290.000";
+        let last = pdf.windows(width.len()).rposition(|w| w == width).unwrap();
+        pdf[last..last + width.len()].copy_from_slice(b"288.000");
+        assert!(validate(&pdf, Paper::Carrier, 25).await.is_err());
     }
     #[tokio::test]
     async fn subprocess_limits() {

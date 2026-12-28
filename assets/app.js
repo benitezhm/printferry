@@ -55,12 +55,13 @@ function start() {
   const demo = document.body.dataset.demo === 'true';
   const emptyHint = byId('hint').textContent;
   let printers = [], limit = +file.dataset.limit * 1048576, key, sending = false, timer, delay = 2000, loading = false;
+  let detected, inspection = Promise.resolve();
   const selected = () => printers.find(p => p.id === queue.value);
   const ready = () => selected()?.availability === 'accepting';
   function controls() {
     byId('minus').disabled = sending || +copies.value <= 1;
     byId('plus').disabled = sending || +copies.value >= +copies.max;
-    send.disabled = sending || loading || !ready() || !file.files.length || !copies.validity.valid;
+    send.disabled = sending || loading || !ready() || !detected || !preset.value || !file.files.length || !copies.validity.valid;
     file.disabled = sending;
     queue.disabled = sending || !printers.length;
     preset.disabled = sending || !selected();
@@ -77,15 +78,27 @@ function start() {
   };
   function destination(keep) {
     const p = selected(), previous = preset.value;
-    preset.replaceChildren(...(p?.presets || []).map(s => new Option(s.paper, s.id)));
-    if (keep && p?.presets.some(s => s.id === previous)) preset.value = previous;
+    const options = (p?.presets || []).filter(s => !detected || s.paper === detected.paper);
+    preset.replaceChildren(...options.map(s => new Option(
+      detected && options.length > 1 ? s.paper + ' · ' + s.id : s.paper, s.id)));
+    if (detected && options.length !== 1) {
+      preset.prepend(new Option(options.length ? 'Select preset' : 'No match', ''));
+      preset.value = '';
+    }
+    if (keep && options.some(s => s.id === previous)) preset.value = previous;
+    if (detected && p && !options.length) {
+      const other = printers.find(q => q.presets.some(s => s.paper === detected.paper));
+      message('This PDF needs ' + detected.paper + '. Choose ' + (other?.name || 'a compatible printer') + '.', true);
+    }
     const state = byId('availability');
     state.textContent = ready() ? (demo ? 'Simulated' : 'Accepting jobs') : p?.availability === 'stopped' ? 'Stopped' : 'Unknown';
     state.classList.toggle('error', !ready());
     controls();
   }
-  queue.onchange = () => destination(false);
+  queue.onchange = () => { if (detected) message(''); destination(false); };
+  preset.onchange = controls;
   function choose() {
+    detected = null;
     const f = file.files[0];
     message('');
     if (f && (f.type !== 'application/pdf' || f.size > limit || !f.size)) {
@@ -97,7 +110,25 @@ function start() {
     byId('filename').textContent = current ? current.name : 'Drop your PDF here';
     byId('hint').textContent = current ? 'PDF · ' + Math.ceil(current.size / 1024) + ' KB' : emptyHint;
     drop.querySelector('.browse').textContent = current ? 'Change PDF' : 'Choose PDF';
-    controls();
+    destination(true);
+    if (!current) return;
+    const selection = key;
+    byId('hint').textContent = 'Checking page sizes…';
+    // Serialize quick replacements so the previous upload releases its permit.
+    inspection = inspection.then(async () => {
+      if (selection !== key) return;
+      try {
+        const info = await request('inspect', current);
+        if (selection !== key) return;
+        detected = info;
+        byId('hint').textContent = info.pages + (info.pages === 1 ? ' page' : ' pages') + ' · ' + info.paper;
+        destination(false);
+      } catch (e) {
+        if (selection !== key) return;
+        byId('hint').textContent = 'PDF check failed';
+        message(e.message + ' Select the PDF again to retry.', true);
+      }
+    });
   }
   file.onchange = choose;
   drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
@@ -128,7 +159,7 @@ function start() {
       const name = element('div', '');
       name.append(element('strong', (p?.name || j.queue) + (j.job_number ? ' · #' + j.job_number : ' · Unconfirmed')));
       const time = new Date(j.created * 1000).toLocaleString(undefined, {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
-      name.append(element('small', paper + ' · ' + j.copies + (j.copies === 1 ? ' copy' : ' copies') + ' · ' + time));
+      name.append(element('small', paper + ' · ' + j.pages + (j.pages === 1 ? ' page' : ' pages') + ' · ' + j.copies + (j.copies === 1 ? ' copy' : ' copies') + ' · ' + time));
       const style = ['unknown','aborted','canceled','stopped'].includes(j.status) ? 'error' : j.status === 'completed' ? '' : 'pending';
       row.append(name, element('span', j.status, 'status ' + style));
       jobs.append(row);

@@ -192,3 +192,88 @@ async fn demo_lifecycle() {
         assert_eq!(demo.status(&receipt).await, expected);
     }
 }
+
+#[tokio::test]
+async fn label_batches() {
+    let (r, _, token) = setup(Demo::default());
+    let pair = include_bytes!("../fixtures/carrier-pair.pdf");
+    for preset in ["a6", "label", "shipping"] {
+        let request = post(&token, "batch", "Thermal", preset, "1", MIME, pair);
+        assert_eq!(call(&r, request).await.0, 400);
+    }
+    for (preset, pdf, pages) in [
+        ("carrier", pair.as_slice(), 2),
+        (
+            "a6",
+            include_bytes!("../fixtures/a6-batch.pdf").as_slice(),
+            5,
+        ),
+    ] {
+        let request = || post(&token, preset, "Thermal", preset, "1", MIME, pdf);
+        let (code, job) = call(&r, request()).await;
+        assert_eq!(code, 202);
+        assert_eq!(job["pages"], pages);
+        assert_eq!(job["copies"], 1);
+        assert_eq!(job["job_number"], if pages == 2 { 1 } else { 2 });
+        assert_eq!(call(&r, request()).await.1, job);
+    }
+}
+
+#[tokio::test]
+async fn inspection_is_private_bounded_and_does_not_submit() {
+    let (r, p, _) = setup(Demo::default());
+    let origin = "http://127.0.0.1:8787";
+    let login = Request::post("/ui/login")
+        .header("origin", origin)
+        .header("x-csrf-token", "login")
+        .body(Body::from(p))
+        .unwrap();
+    let res = r.clone().oneshot(login).await.unwrap();
+    let cookie = header(res.headers(), "set-cookie")
+        .split(';')
+        .next()
+        .unwrap();
+    let get = |url| {
+        Request::get(url)
+            .header("cookie", cookie)
+            .body(Body::empty())
+            .unwrap()
+    };
+    let home = r.clone().oneshot(get("/")).await.unwrap();
+    let html =
+        String::from_utf8(to_bytes(home.into_body(), 65536).await.unwrap().to_vec()).unwrap();
+    let csrf = html
+        .split_once("data-csrf=\"")
+        .unwrap()
+        .1
+        .split('"')
+        .next()
+        .unwrap();
+    let inspect = |cookie: &str, csrf: &str, data: Vec<u8>| {
+        Request::post("/ui/inspect")
+            .header("cookie", cookie)
+            .header("origin", origin)
+            .header("x-csrf-token", csrf)
+            .header("content-type", MIME)
+            .body(Body::from(data))
+            .unwrap()
+    };
+    assert_eq!(call(&r, inspect("", csrf, vec![])).await.0, 401);
+    assert_eq!(call(&r, inspect(cookie, "", vec![])).await.0, 403);
+    assert_eq!(
+        call(&r, inspect(cookie, csrf, vec![0; 1048577])).await.0,
+        413
+    );
+    assert_eq!(call(&r, inspect(cookie, csrf, vec![])).await.0, 400);
+    let response = call(
+        &r,
+        inspect(
+            cookie,
+            csrf,
+            include_bytes!("../fixtures/carrier-pair.pdf").to_vec(),
+        ),
+    )
+    .await;
+    assert_eq!(response, (200, json!({"paper":"102.3 × 152 mm","pages":2})));
+    assert_eq!(call(&r, get("/ui/jobs")).await.1, json!({"jobs":[]}));
+}

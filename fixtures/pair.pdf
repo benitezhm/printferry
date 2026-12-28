@@ -37,10 +37,35 @@ BT /F 18 Tf 36 340 Td (PrintFerry / Test) Tj
 endstream
 endobj
 6 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 283.465 425.197] /Resources << /Font << /F 4 0 R >> >> /Contents 5 0 R >>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 283.465 425.197] /Resources << /Font << /F 4 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 420 >>
+stream
+1 w 18 18 247.46 389.20 re S
+BT /F 18 Tf 36 340 Td (PrintFerry / 0002) Tj
+0 -35 Td /F 13 Tf (100 x 150 mm) Tj
+0 -171 Td (Code 39 / 1) Tj ET
+0 0 0 rg
+36 160 5 65 re f
+51 160 5 65 re f
+61 160 10 65 re f
+76 160 10 65 re f
+91 160 5 65 re f
+101 160 10 65 re f
+116 160 5 65 re f
+131 160 5 65 re f
+141 160 5 65 re f
+151 160 10 65 re f
+166 160 5 65 re f
+181 160 5 65 re f
+191 160 10 65 re f
+206 160 10 65 re f
+221 160 5 65 re f
+endstream
 endobj
 xref
-0 7
+0 8
 0000000000 65535 f 
 0000000009 00000 n 
 0000000058 00000 n 
@@ -48,8 +73,9 @@ xref
 0000000254 00000 n 
 0000000324 00000 n 
 0000000794 00000 n 
+0000000927 00000 n 
 trailer
-<< /Size 7 /Root 1 0 R >>
+<< /Size 8 /Root 1 0 R >>
 startxref
-927
+1397
 %%EOF

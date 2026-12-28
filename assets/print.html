@@ -12,7 +12,7 @@
 <circle cx="81" cy="69" r="17"/><path class="arrow" d="M81 77V61m-7 7 7-7 7 7"/>
 </svg>
 <strong id="filename">Drop your PDF here</strong>
-<span id="hint">PDF only · Up to @size MiB · @pages pages max</span>
+<span id="hint" role="status">PDF only · Up to @size MiB · @pages pages max</span>
 <span class="browse">Choose PDF</span>
 </div>
 <div class="settings">
@@ -20,7 +20,7 @@
 <div class="select"><svg><use href="#printer"/></svg><select id="queue" name="queue" required disabled><option>Loading printers…</option></select><svg><use href="#down"/></svg></div>
 <div class="row"><div><label for="preset">Paper preset</label>
 <div class="select"><select name="preset" id="preset" required disabled></select><svg><use href="#down"/></svg></div></div>
-<div><label for="copies">Copies</label><div class="step">
+<div><label for="copies">Copies of PDF</label><div class="step">
 <button type="button" aria-label="Fewer copies" id="minus" disabled>−</button>
 <input id="copies" name="copies" type="number" inputmode="numeric" min="1" max="@max" value="1" required>
 <button type="button" aria-label="More copies" id="plus">+</button>
