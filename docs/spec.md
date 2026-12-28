@@ -151,3 +151,11 @@ Threat model: unauthorised network peers, malicious/unintended PDF inputs, forge
 - Choose precise implementation libraries after compile/test on Fedora and arm64.
 
 The first public release must have passing CI, documented installation, explicit tested/untested compatibility, reproducible physical test results with non-sensitive sample data, and a security review. No customer data should be included.
+
+## 11. Authoritative interface brief
+
+Design a minimal professional developer tool with neutral surfaces, a restrained teal accent, subtle borders and shadows, generous whitespace, clear typography and shared CSS tokens for colour, spacing and radii. Use purposeful icons, no decorative filler, gradients or dashboard metrics. Offer light, dark and system themes with a persistent local preference.
+
+Start with iPhone, then adapt spacing and columns for iPad and desktop. Make the print form the primary action. Provide a prominent native PDF chooser with drag and drop, visible destination and availability, named paper preset and copy count. Provide accessible labelled controls, keyboard focus, readable contrast and comfortable touch targets. Distinguish simulation throughout. Show upload and submission progress, actionable errors, success, empty and loading states and recent jobs with accurate scheduler status and refresh. Every control must work.
+
+Serve HTML from Rust with local CSS and minimal JavaScript for interaction. Keep mobile transfers small. No required Node runtime, external assets, analytics or telemetry.
