@@ -1,0 +1,10 @@
+/target/
+.env
+.env.*
+!.env.example
+config.local.toml
+secrets/
+uploads/
+*.log
+*.key
+*.pem
