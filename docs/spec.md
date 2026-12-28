@@ -1,6 +1,6 @@
 # PrintFerry — MVP specification
 
-Version: 0.1 (software MVP)  
+Version: 0.1 (software MVP)
 Date: 2026-12-28
 
 ## 1. Product and target

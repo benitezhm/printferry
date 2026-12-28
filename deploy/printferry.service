@@ -1,0 +1,33 @@
+[Unit]
+Description=PrintFerry private PDF gateway
+After=cups.service
+Wants=cups.service
+
+[Service]
+Type=simple
+User=printferry
+Group=printferry
+ExecStart=/usr/local/bin/printferry serve /etc/printferry/config.toml /etc/printferry/credentials.toml
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+LimitCORE=0
+MemoryMax=192M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target
