@@ -284,6 +284,20 @@ mod tests {
             .await
             .unwrap();
     }
+    #[tokio::test]
+    async fn page_limit() {
+        let pair = include_bytes!("../fixtures/pair.pdf");
+        validate(pair, Paper::Label, 2).await.unwrap();
+        assert_eq!(
+            validate(pair, Paper::Label, 1).await,
+            Err("PDF exceeds the page limit.")
+        );
+    }
+    #[tokio::test]
+    async fn subprocess_limits() {
+        assert!(run("/usr/bin/cat", &[], &[65; 65537]).await.is_none());
+        assert!(run("/usr/bin/sleep", &["12"], &[]).await.is_none());
+    }
     #[test]
     fn scheduler() {
         assert_eq!(
@@ -313,6 +327,14 @@ mod tests {
         let mut cfg = Config::parse(include_str!("../config.example.toml")).unwrap();
         cfg.printers[0].id = queue;
         let q = &cfg.printers[0];
+        assert_eq!(
+            c.availability(&format!("{}Stopped", q.id)).await,
+            Availability::Stopped
+        );
+        assert_eq!(
+            c.availability(&format!("{}Missing", q.id)).await,
+            Availability::Unknown
+        );
         assert_eq!(c.availability(&q.id).await, Availability::Accepting);
         let number = c
             .submit(

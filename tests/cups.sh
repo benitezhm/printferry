@@ -34,6 +34,12 @@ State Idle
 Accepting Yes
 Shared No
 </Printer>
+<Printer ${PF_NULL_QUEUE}Stopped>
+DeviceURI file:/dev/null
+State Stopped
+Accepting No
+Shared No
+</Printer>
 END
 /usr/sbin/cupsd -f -c "$d/cupsd.conf" -s "$d/files.conf" &
 pid=$!
