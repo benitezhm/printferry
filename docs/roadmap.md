@@ -12,30 +12,37 @@ Work in small, testable milestones. Commit each independently, with clear accept
 
 ## M1 — Minimal Rust application
 
-- [ ] Initialize Cargo project; define config, domain structs, print adapter trait and fake adapter.
-- [ ] Implement local CUPS submission with validated queues/presets, bounded safe subprocess handling and timeout semantics.
-- [ ] Implement queue discovery/status and job lookup; verify on CUPS and simulate failures in unit tests.
-- [ ] Implement PDF limits and temporary-file handling.
-- [ ] Implement local development server and non-production smoke-test upload path; no unauthenticated network release.
-- [ ] Test on x86_64 Fedora and aarch64 Linux.
+- [x] Initialize Cargo project; define config, domain structs, print adapter trait and fake adapter.
+- [x] Implement local CUPS submission with validated queues/presets, bounded safe subprocess handling and timeout semantics.
+- [x] Implement queue discovery/status and job lookup; verify on CUPS and simulate failures in unit tests.
+- [x] Implement PDF limits and temporary-file handling.
+- [x] Implement local development server and non-production smoke-test upload path; no unauthenticated network release.
+- [x] Test on Fedora x86_64 and cross-build aarch64 Linux musl.
+- [ ] Execute on aarch64 Linux and measure on the target Pi.
 
 ## M2 — Usable private MVP
 
-- [ ] Operator auth, rate limiting, session expiry, CSRF and private deployment settings.
-- [ ] Mobile-friendly UI, accessibility labels, upload, print preset, copy count and status view.
-- [ ] Versioned API token authentication, idempotency and job routes.
-- [ ] Tests: valid print, malformed/oversize PDF, invalid queue/preset, duplicate concurrent request, unknown submission outcome, auth and cross-origin cases.
+- [x] Operator auth, rate limiting, session expiry, CSRF and private deployment settings.
+- [x] Mobile-friendly UI, accessibility labels, upload, print preset, copy count and status view.
+- [x] Detect PDF size and page count before printing, select a unique preset and test queue changes in Chromium.
+- [x] Versioned API token authentication, idempotency and job routes.
+- [x] Tests: valid print, malformed/oversize PDF, invalid queue/preset, duplicate concurrent request, unknown submission outcome, auth and cross-origin cases.
 - [ ] Validate actual label dimensions and barcode readability on hardware.
-- [ ] Publish a simple synthetic label test fixture with no third-party brands or personal data.
+- [x] Include synthetic label, two-page carrier, five-page A6, 4 × 6 in and A4 fixtures in the repository.
 
 ## M3 — Packaging and pilot
 
-- [ ] Add systemd example with non-root service account, restart and reviewed hardening options.
-- [ ] CI: cargo fmt --check, cargo clippy --all-targets -- -D warnings, cargo test, dependency audit/license review, Linux build for x86_64 and aarch64.
-- [ ] Document configuration and private HTTPS/VPN setup, operational limits, CUPS spool hygiene, troubleshooting, and supported-device evidence.
+- [x] Add systemd example with non-root service account, restart and reviewed hardening options.
+- [x] Verify Linux release builds and local credential persistence and session invalidation on process restart.
+- [ ] Run the prepared CI workflow on GitHub: cargo fmt --check, cargo clippy --all-targets -- -D warnings, cargo test, dependency audit/license review, Linux build for x86_64 and aarch64.
+- [x] Document configuration and private HTTPS/VPN setup, operational limits, CUPS spool hygiene, troubleshooting, and supported-device evidence.
 - [ ] Test restart and outage recovery, mobile test over 4G, and warehouse connection.
 - [ ] Record realistic memory and network usage on Pi Zero 2 W.
 - [ ] Release v0.1.0 with checksummed binaries once the acceptance criteria are met.
+
+## Software verification
+
+Fedora x86_64 passed formatting, strict Clippy, thirteen Rust tests, a separate isolated cupsd null-queue test (including missing and disabled queues), release restart checks and the Chromium workflow. The sample unit passed systemd-analyze verify with the local executable path. The dependency license metadata was reviewed locally. Hosted CI and its advisory check remain pending. See [operations](operations.md) for limits and acceptance gaps.
 
 ## Later
 

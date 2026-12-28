@@ -1,0 +1,51 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.276 841.890] /Resources << /Font << /F 4 0 R >> >> /Contents 5 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+5 0 obj
+<< /Length 420 >>
+stream
+1 w 18 18 559.28 805.89 re S
+BT /F 18 Tf 36 340 Td (PrintFerry / Test) Tj
+0 -35 Td /F 13 Tf (210 x 297 mm) Tj
+0 -171 Td (Code 39 / 1) Tj ET
+0 0 0 rg
+36 160 5 65 re f
+51 160 5 65 re f
+61 160 10 65 re f
+76 160 10 65 re f
+91 160 5 65 re f
+101 160 10 65 re f
+116 160 5 65 re f
+131 160 5 65 re f
+141 160 5 65 re f
+151 160 10 65 re f
+166 160 5 65 re f
+181 160 5 65 re f
+191 160 10 65 re f
+206 160 10 65 re f
+221 160 5 65 re f
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000248 00000 n 
+0000000318 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+788
+%%EOF

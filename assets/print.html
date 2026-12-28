@@ -1,0 +1,37 @@
+<div class="title"><h1>New print job</h1>
+<button id="logout" class="text"><svg><use href="#exit"/></svg>Sign out</button></div>
+<p class="demo">Simulated printers only. No documents will be printed.</p>
+<p class="real">Send a PDF to a local CUPS queue.</p>
+<form class="card" id="print">
+<div id="drop">
+<input type="file" id="file" data-limit="@size" name="file" accept=".pdf,application/pdf" aria-label="Choose a PDF" required>
+<svg class="art" viewBox="0 0 108 94" aria-hidden="true">
+<g transform="rotate(-12 48 47)"><rect x="22" y="14" width="53" height="67" rx="6" class="back"/></g>
+<path class="sheet" d="M39 7h30l16 16v47q0 6-6 6H39q-6 0-6-6V13q0-6 6-6Z"/>
+<path d="M68 8v12q0 5 5 5h11M45 37h27M45 46h20M45 55h12"/>
+<circle cx="81" cy="69" r="17"/><path class="arrow" d="M81 77V61m-7 7 7-7 7 7"/>
+</svg>
+<strong id="filename">Drop your PDF here</strong>
+<span id="hint" role="status">PDF only · Up to @size MiB · @pages pages max</span>
+<span class="browse">Choose PDF</span>
+</div>
+<div class="settings">
+<div class="line"><label for="queue">Printer</label><span id="availability"></span></div>
+<div class="select"><svg><use href="#printer"/></svg><select id="queue" name="queue" required disabled><option>Loading printers…</option></select><svg><use href="#down"/></svg></div>
+<div class="row"><div><label for="preset">Paper preset</label>
+<div class="select"><select name="preset" id="preset" required disabled></select><svg><use href="#down"/></svg></div></div>
+<div><label for="copies">Copies of PDF</label><div class="step">
+<button type="button" aria-label="Fewer copies" id="minus" disabled>−</button>
+<input id="copies" name="copies" type="number" inputmode="numeric" min="1" max="@max" value="1" required>
+<button type="button" aria-label="More copies" id="plus">+</button>
+</div></div></div>
+<button class="primary" id="send" disabled><svg><use href="#printer"/></svg><span>Print document</span></button>
+</div>
+</form>
+<p id="message" role="status"></p>
+<section><div class="title"><h2>Recent jobs</h2>
+<button class="text" id="refresh"><svg><use href="#refresh-icon"/></svg>Refresh</button></div>
+<div class="card" id="jobs" aria-live="polite">Loading jobs…</div>
+<p class="note real">CUPS completion doesn’t confirm physical output. Check your printer.</p>
+<p class="note demo">Job states are simulated. Uploaded files aren’t saved.</p>
+</section>

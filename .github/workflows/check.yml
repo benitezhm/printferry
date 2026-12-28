@@ -1,0 +1,44 @@
+name: Linux checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+          targets: aarch64-unknown-linux-musl
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils util-linux
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --locked --release
+      - run: python3 tests/restart.py target/release/printferry
+      - run: cargo build --locked --release --target aarch64-unknown-linux-musl
+        env:
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
+  cups:
+    # Hosted Ubuntu confines cupsd and denies workspace-local configuration.
+    runs-on: ubuntu-latest
+    container: rust:bookworm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run isolated scheduler and Rust integration test as a non-root user
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends cups-client cups-ipp-utils cups-daemon util-linux
+          useradd --create-home tester
+          cp -R Cargo.toml Cargo.lock src fixtures tests assets config.example.toml /home/tester/
+          chown -R tester:tester /home/tester
+          cd /home/tester
+          runuser -u tester -- env HOME=/home/tester CARGO_HOME=/home/tester/.cargo sh tests/cups.sh
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check advisories licenses sources
