@@ -1,0 +1,19 @@
+# Copy to config.local.toml. Replace queue IDs and media with verified CUPS values.
+origin = "http://127.0.0.1:8787"
+port = 8787
+max_mib = 10
+max_pages = 25
+max_copies = 10
+
+[[printers]]
+id = "Thermal"
+name = "Label printer"
+presets = [
+  { id = "label", paper = "100 × 150 mm", media = "Custom.100x150mm" },
+  { id = "shipping", paper = "4 × 6 in", media = "Custom.4x6in" }
+]
+
+[[printers]]
+id = "Office"
+name = "Office printer"
+presets = [{ id = "document", paper = "A4", media = "A4" }]

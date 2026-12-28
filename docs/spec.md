@@ -159,3 +159,9 @@ Design a minimal professional developer tool with neutral surfaces, a restrained
 Start with iPhone, then adapt spacing and columns for iPad and desktop. Make the print form the primary action. Provide a prominent native PDF chooser with drag and drop, visible destination and availability, named paper preset and copy count. Provide accessible labelled controls, keyboard focus, readable contrast and comfortable touch targets. Distinguish simulation throughout. Show upload and submission progress, actionable errors, success, empty and loading states and recent jobs with accurate scheduler status and refresh. Every control must work.
 
 Serve HTML from Rust with local CSS and minimal JavaScript for interaction. Keep mobile transfers small. No required Node runtime, external assets, analytics or telemetry.
+
+## 12. Implementation decisions
+
+The app holds one bounded multipart upload in memory and streams it to Poppler pdfinfo and lp over stdin. No app document directory or stale upload cleanup is needed. Require complete, unencrypted, portrait PDFs with verifiable matching MediaBox and CropBox on every page, zero origin and rotation (under 0.8 pt tolerance). Fail closed on inspection errors. This is structural inspection, not full rendering or sanitization. Each queue preset specifies a named stock and verified media keyword. Request one-sided output with print-scaling=none. Require a physical calibration before enabling a queue in production.
+
+Use local lpstat for scheduler acceptance, lp for submission and ipptool job attributes checked against the random job title for status. CLI calls run without a shell under prlimit with capped output and deadlines. Demo simulates acceptance and progresses to completion without invoking CUPS.
