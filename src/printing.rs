@@ -172,7 +172,12 @@ impl Adapter for Demo {
         }
     }
 }
-pub struct Cups;
+pub struct Cups(&'static str);
+impl Default for Cups {
+    fn default() -> Self {
+        Self("localhost:631")
+    }
+}
 fn acceptance(output: &str, q: &str) -> Option<u32> {
     output
         .trim()
@@ -206,13 +211,7 @@ fn job_state(output: &str, title: &str) -> Status {
 }
 impl Adapter for Cups {
     async fn availability(&self, q: &str) -> Availability {
-        let Some(s) = run(
-            "/usr/bin/lpstat",
-            &["-h", "localhost:631", "-p", q, "-a", q],
-            &[],
-        )
-        .await
-        else {
+        let Some(s) = run("/usr/bin/lpstat", &["-h", self.0, "-p", q, "-a", q], &[]).await else {
             return Availability::Unknown;
         };
         if s.contains(&format!("printer {q} disabled")) || s.contains(&format!("{q} not accepting"))
@@ -231,7 +230,7 @@ impl Adapter for Cups {
             "/usr/bin/lp",
             &[
                 "-h",
-                "localhost:631",
+                self.0,
                 "-d",
                 q,
                 "-n",
@@ -252,11 +251,11 @@ impl Adapter for Cups {
         acceptance(&out, q)
     }
     async fn status(&self, j: &Receipt) -> Status {
-        let uri = format!("ipp://localhost:631/jobs/{}", j.number);
+        let uri = format!("ipp://{}/jobs/{}", self.0, j.number);
         match run(
             "/usr/bin/ipptool",
-            &["-tv", &uri, "get-job-attributes.test"],
-            &[],
+            &["-tv", &uri, "/dev/stdin"],
+            include_bytes!("status.test"),
         )
         .await
         {
@@ -303,5 +302,40 @@ mod tests {
             job_state("job-name (name) = abc\njob-state (enum) = aborted", "abc"),
             Status::Aborted
         );
+    }
+
+    #[tokio::test]
+    #[ignore = "run via tests/cups.sh against the isolated null queue"]
+    async fn isolated_cups() {
+        let c = Cups("127.0.0.1:18631");
+        let queue = std::env::var("PF_NULL_QUEUE").expect("Use tests/cups.sh");
+        assert!(queue.starts_with("PrintFerryTest"));
+        let mut cfg = Config::parse(include_str!("../config.example.toml")).unwrap();
+        cfg.printers[0].id = queue;
+        let q = &cfg.printers[0];
+        assert_eq!(c.availability(&q.id).await, Availability::Accepting);
+        let number = c
+            .submit(
+                &q.id,
+                &q.presets[0],
+                1,
+                "synthetic",
+                include_bytes!("../fixtures/label.pdf"),
+            )
+            .await
+            .unwrap();
+        let receipt = Receipt {
+            queue: q.id.clone(),
+            title: "synthetic".into(),
+            number,
+            start: Instant::now(),
+        };
+        for _ in 0..10 {
+            if c.status(&receipt).await == Status::Completed {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+        panic!("No matching completed job");
     }
 }
