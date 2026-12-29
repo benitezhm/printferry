@@ -44,6 +44,10 @@ impl Paper {
             Self::A4 => (595.276, 841.89),
         }
     }
+    pub fn mm(self) -> (f32, f32) {
+        let (w, h) = self.points();
+        (w * 25.4 / 72.0, h * 25.4 / 72.0)
+    }
 }
 fn safe(s: &str) -> bool {
     s.len() <= 100

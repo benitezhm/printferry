@@ -1,0 +1,452 @@
+openapi: 3.1.0
+info:
+  title: PrintFerry
+  version: 0.1.0
+  description: |
+    PrintFerry is a self-hosted printing gateway that makes CUPS printers
+    accessible to browsers, REST clients, and AI agents over an authenticated
+    private connection.
+
+    ## For agent integrators
+
+    A typical agent workflow:
+
+    1. **Discover** printers and their capabilities via `GET /api/v1/printers`.
+    2. **Submit** a PDF with `POST /api/v1/jobs`, specifying the target queue,
+       paper preset, and copy count.
+    3. **Poll** job status via `GET /api/v1/jobs/{id}` until it reaches a
+       terminal state.
+
+    All authenticated endpoints require a Bearer token in the `Authorization`
+    header. Tokens are pre-generated during installation — there is no OAuth
+    flow or token exchange.
+
+    ### Important: physical print confirmation
+
+    A `completed` status means the CUPS print scheduler accepted and processed
+    the job. It is **not** confirmation that paper was physically printed,
+    that a barcode is scannable, or that the output is correct. Treat
+    `completed` as "handed to the printer" rather than "printed successfully."
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+
+servers:
+  - url: http://127.0.0.1:8787
+    description: Default loopback binding
+
+security:
+  - bearerAuth: []
+
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      summary: Liveness check
+      description: |
+        Returns `ok` when the service is running. Does not check printer
+        availability, CUPS connectivity, or any other dependency. Use
+        `/readyz` for a deeper check.
+      security: []
+      responses:
+        "200":
+          description: Service is alive.
+          content:
+            text/plain:
+              schema:
+                type: string
+                const: ok
+
+  /readyz:
+    get:
+      operationId: readinessCheck
+      summary: Readiness check
+      description: |
+        Verifies that required system utilities (`pdfinfo`, `prlimit`, and in
+        non-demo mode `lp`, `lpstat`, `ipptool`) are present on the host.
+        Returns 200 when all are available, 503 otherwise.
+      security: []
+      responses:
+        "200":
+          description: All required utilities are available.
+        "503":
+          description: One or more required utilities are missing.
+
+  /api/v1/printers:
+    get:
+      operationId: listPrinters
+      summary: List available printers and capabilities
+      description: |
+        Returns all configured printer queues with their current availability,
+        paper presets, and service-wide upload limits. Use this to discover
+        what you can print on before submitting a job.
+
+        Each printer's `availability` reflects the CUPS scheduler state at
+        query time:
+        - `accepting` — the queue is enabled and accepting jobs.
+        - `stopped` — the queue is paused or disabled.
+        - `unknown` — the scheduler did not respond or the state is ambiguous.
+      responses:
+        "200":
+          description: Printer list with capabilities.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrintersResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/Busy"
+
+  /api/v1/jobs:
+    get:
+      operationId: listJobs
+      summary: List recent jobs
+      description: |
+        Returns up to 10 most recent jobs submitted through this PrintFerry
+        instance (this process lifetime only). Jobs older than 24 hours are
+        excluded. Each job includes its current CUPS status.
+      responses:
+        "200":
+          description: Recent job list.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [jobs]
+                properties:
+                  jobs:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Job"
+                    maxItems: 10
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/Busy"
+
+    post:
+      operationId: submitJob
+      summary: Submit a PDF for printing
+      description: |
+        Upload a PDF document for printing on a specific queue with a chosen
+        paper preset. The request is multipart/form-data with exactly four
+        fields.
+
+        On success, returns HTTP 202 with the job receipt. The job is queued
+        in CUPS but not necessarily printed yet — poll `GET /api/v1/jobs/{id}`
+        to track progress.
+
+        ### Idempotency
+
+        Include an `Idempotency-Key` header (1–128 printable ASCII characters)
+        to safely retry submissions. If the same key and identical payload are
+        sent again, the original receipt is returned. A different payload with
+        the same key returns 409 Conflict. Keys expire after 24 hours or
+        process restart.
+
+        ### Concurrency
+
+        Only one upload is processed at a time. A second concurrent upload
+        receives 429.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: |
+            Unique key for safe retries. 1–128 printable ASCII characters
+            (no spaces). Same key + same payload = same result.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            pattern: "^[!-~]+$"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, queue, preset, copies]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: PDF document to print. Must have `application/pdf` content type.
+                queue:
+                  type: string
+                  description: Printer queue ID from `GET /api/v1/printers`.
+                preset:
+                  type: string
+                  description: Paper preset ID from the chosen printer's presets.
+                copies:
+                  type: integer
+                  minimum: 1
+                  description: Number of copies. Must not exceed the service's `max_copies` limit.
+      responses:
+        "202":
+          description: Job accepted by CUPS.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "400":
+          description: Invalid request — missing fields, bad PDF, wrong queue/preset, or invalid copies.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: Idempotency key conflict — same key was used with different content.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: PDF exceeds the upload size limit.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: File is not a PDF.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/Busy"
+        "502":
+          description: |
+            Submission outcome is uncertain. CUPS may or may not have received
+            the job. **Do not retry without checking job history first.** The
+            response includes a job `id` when available.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnknownError"
+        "503":
+          description: Printer queue is unavailable (stopped or not accepting jobs).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "504":
+          description: Request timed out. Check job history before retrying.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/jobs/{id}:
+    get:
+      operationId: getJob
+      summary: Get job status
+      description: |
+        Returns the current status of a previously submitted job. The status
+        is refreshed from CUPS on each call (with a 12-second deadline).
+
+        **For agents polling job status:** a reasonable interval is every
+        5–10 seconds. Stop polling once the status reaches a terminal state
+        (`completed`, `canceled`, or `aborted`).
+
+        Remember: `completed` means CUPS finished processing — it is not
+        proof that the document was physically printed.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Opaque job ID returned in the submission receipt.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Job found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Job not found — it may have expired (24h) or the service restarted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/Busy"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: |
+        API token generated during `printferry init`. Pass as
+        `Authorization: Bearer <token>`. Tokens must never appear in
+        query parameters or client-side code.
+
+  schemas:
+    PrintersResponse:
+      type: object
+      required: [demo, printers, max_pages, max_mib, max_copies]
+      properties:
+        demo:
+          type: boolean
+          description: Whether the service is running in demo mode (simulated printing).
+        printers:
+          type: array
+          items:
+            $ref: "#/components/schemas/Printer"
+        max_pages:
+          type: integer
+          description: Maximum pages allowed per PDF upload.
+        max_mib:
+          type: integer
+          description: Maximum PDF file size in MiB.
+        max_copies:
+          type: integer
+          description: Maximum copies per print job.
+
+    Printer:
+      type: object
+      required: [id, name, availability, presets]
+      properties:
+        id:
+          type: string
+          description: Queue identifier used in job submission.
+        name:
+          type: string
+          description: Human-readable printer name.
+        availability:
+          $ref: "#/components/schemas/Availability"
+        presets:
+          type: array
+          items:
+            $ref: "#/components/schemas/Preset"
+          description: Available paper presets for this printer.
+
+    Preset:
+      type: object
+      required: [id, paper, media]
+      properties:
+        id:
+          type: string
+          description: Preset identifier used in job submission.
+        paper:
+          type: string
+          description: |
+            Human-readable paper size. Known values include
+            `100 × 150 mm`, `4 × 6 in`, `A6`, `102.3 × 152 mm`, and `A4`.
+        media:
+          type: string
+          description: CUPS media keyword for this preset.
+
+    Job:
+      type: object
+      required: [id, created, queue, preset, pages, copies, demo, submission, status]
+      properties:
+        id:
+          type: string
+          description: Opaque job identifier (use this for `GET /api/v1/jobs/{id}`).
+        job_number:
+          type: integer
+          nullable: true
+          description: CUPS job number. Null when the submission outcome is uncertain.
+        created:
+          type: integer
+          format: int64
+          description: Job creation time as Unix epoch seconds.
+        queue:
+          type: string
+          description: Printer queue ID the job was submitted to.
+        preset:
+          type: string
+          description: Paper preset ID used for this job.
+        pages:
+          type: integer
+          description: Number of pages in the submitted PDF.
+        copies:
+          type: integer
+          description: Number of copies requested.
+        demo:
+          type: boolean
+          description: Whether this job was submitted in demo mode.
+        submission:
+          type: string
+          enum: [accepted, unknown]
+          description: |
+            Whether CUPS confirmed receipt of the job:
+            - `accepted` — CUPS assigned a job number.
+            - `unknown` — the submission may or may not have reached CUPS.
+        status:
+          $ref: "#/components/schemas/Status"
+
+    Availability:
+      type: string
+      enum: [accepting, stopped, unknown]
+      description: |
+        Current CUPS scheduler state for a printer queue:
+        - `accepting` — queue is enabled and accepting new jobs.
+        - `stopped` — queue is paused, disabled, or in an error state.
+        - `unknown` — CUPS did not respond or the state is ambiguous.
+
+    Status:
+      type: string
+      enum: [queued, held, processing, stopped, canceled, aborted, completed, unknown]
+      description: |
+        Current job state from the CUPS scheduler:
+        - `queued` — waiting to be printed.
+        - `held` — held by the scheduler.
+        - `processing` — actively being sent to the printer.
+        - `stopped` — processing was interrupted.
+        - `canceled` — job was canceled.
+        - `aborted` — job failed.
+        - `completed` — CUPS finished processing. **This confirms scheduler
+          completion only, not that paper was physically printed or that
+          output is correct.**
+        - `unknown` — CUPS did not respond or the job was not found.
+
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+          description: Machine-readable error code.
+        message:
+          type: string
+          description: Human-readable error description.
+
+    UnknownError:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+          const: unknown
+        id:
+          type: string
+          description: Job ID if one was assigned before the failure.
+        message:
+          type: string
+
+  responses:
+    Unauthorized:
+      description: Missing or invalid Bearer token.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Busy:
+      description: |
+        Rate limit exceeded or concurrent upload in progress. Wait before
+        retrying. Rate limits: 240 authenticated operations/min,
+        30 submissions/min. Only one upload is processed at a time.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
