@@ -1,0 +1,19 @@
+[Unit]
+Description=PrintFerry VPN demo
+# The VPN interface may appear well after login or boot.
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+EnvironmentFile=%h/.config/printferry/demo.env
+ExecStart=%h/.local/bin/printferry --demo %h/.config/printferry/demo.toml --vpn-only ${VPN_DEVICE} ${VPN_IPV4}
+Restart=always
+RestartSec=10
+UMask=0077
+NoNewPrivileges=yes
+LimitCORE=0
+MemoryMax=192M
+TasksMax=32
+
+[Install]
+WantedBy=default.target

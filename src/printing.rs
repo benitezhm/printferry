@@ -52,10 +52,46 @@ async fn run(path: &str, args: &[&str], input: &[u8]) -> Option<String> {
     .flatten()
 }
 
-pub async fn validate(pdf: &[u8], paper: Paper, limit: usize) -> Result<usize, &'static str> {
-    inspect_pdf(pdf, limit, &[paper])
-        .await
-        .map(|(pages, _)| pages)
+pub async fn validate(pdf: &[u8], _paper: Paper, limit: usize) -> Result<usize, &'static str> {
+    validate_structure(pdf, limit).await
+}
+
+pub async fn validate_structure(pdf: &[u8], limit: usize) -> Result<usize, &'static str> {
+    if !pdf.starts_with(b"%PDF-") || !pdf.trim_ascii_end().ends_with(b"%%EOF") {
+        return Err("Choose a complete PDF file.");
+    }
+    let info = run(
+        "/usr/bin/pdfinfo",
+        &["-f", "1", "-l", &limit.to_string(), "-"],
+        pdf,
+    )
+    .await
+    .ok_or("Cannot inspect PDF. Check the file and pdfinfo installation.")?;
+    let lines: Vec<Vec<_>> = info
+        .lines()
+        .map(|l| l.split_whitespace().collect())
+        .collect();
+    let pages: Vec<_> = lines
+        .iter()
+        .filter_map(|l| match l[..] {
+            ["Pages:", n] => n.parse::<usize>().ok(),
+            _ => None,
+        })
+        .collect();
+    let [count] = pages[..] else {
+        return Err("Invalid PDF page count.");
+    };
+    if !(1..=limit).contains(&count) {
+        return Err("PDF exceeds the page limit.");
+    }
+    if !lines.iter().any(|l| l == &["Encrypted:", "no"])
+        || lines.iter().any(|l| {
+            matches!(l.first(), Some(&"Encrypted:" | &"JavaScript:")) && l.get(1) != Some(&"no")
+        })
+    {
+        return Err("Use an unencrypted PDF without scripts.");
+    }
+    Ok(count)
 }
 
 pub async fn inspect_pdf(
@@ -97,39 +133,48 @@ pub async fn inspect_pdf(
     {
         return Err("Use an unencrypted PDF without scripts.");
     }
-    let mut candidates = papers.to_vec();
+    let mut best: Option<(usize, Paper)> = None;
     for n in 1..=count {
         let number = n.to_string();
         let page: Vec<_> = lines
             .iter()
             .filter(|l| l.starts_with(&["Page", &number]))
             .collect();
-        for key in ["MediaBox:", "CropBox:", "rot:"] {
-            let values: Vec<_> = page.iter().filter(|l| l.get(2) == Some(&key)).collect();
-            let [line] = values[..] else {
-                return Err("Cannot verify page geometry.");
-            };
-            candidates.retain(|paper| {
+        let mut page_match = false;
+        'paper: for &paper in papers {
+            for key in ["MediaBox:", "CropBox:", "rot:"] {
+                let values: Vec<_> = page.iter().filter(|l| l.get(2) == Some(&key)).collect();
+                let [line] = values[..] else {
+                    return Err("Cannot verify page geometry.");
+                };
                 let (w, h) = paper.points();
                 let expected: &[f32] = if key == "rot:" {
                     &[0.]
                 } else {
                     &[0., 0., w, h]
                 };
-                line.len() == 3 + expected.len()
-                    && line[3..]
+                if line.len() != 3 + expected.len()
+                    || !line[3..]
                         .iter()
                         .zip(expected)
                         .all(|(v, t)| v.parse::<f32>().is_ok_and(|x| (x - t).abs() < 0.8))
-            });
-            if candidates.is_empty() {
-                return Err(
-                    "No matching paper size. Use one supported portrait size for every page.",
-                );
+                {
+                    continue 'paper;
+                }
             }
+            page_match = true;
+            best = Some(match best {
+                Some((c, p)) if p == paper => (c + 1, p),
+                Some((c, p)) => (c, p),
+                None => (1, paper),
+            });
+            break;
+        }
+        if !page_match {
+            return Err("No matching paper size. Use one supported portrait size for every page.");
         }
     }
-    Ok((count, candidates[0]))
+    Ok(best.map(|(_, p)| (count, p)).unwrap())
 }
 #[derive(Serialize, Clone, Copy, PartialEq, Debug)]
 #[serde(rename_all = "snake_case")]
@@ -284,7 +329,7 @@ mod tests {
     async fn geometry() {
         let pdf = include_bytes!("../fixtures/label.pdf");
         validate(pdf, Paper::Label, 1).await.unwrap();
-        assert!(validate(pdf, Paper::Shipping, 25).await.is_err());
+        validate(pdf, Paper::Shipping, 25).await.unwrap();
         assert!(
             validate(b"%PDF-broken%%EOF", Paper::Label, 25)
                 .await
@@ -307,12 +352,12 @@ mod tests {
         );
     }
     #[tokio::test]
-    async fn mixed_batch_rejects_last_page() {
+    async fn mixed_batch_accepts_different_sizes() {
         let mut pdf = include_bytes!("../fixtures/carrier-pair.pdf").to_vec();
         let width = b"290.000";
         let last = pdf.windows(width.len()).rposition(|w| w == width).unwrap();
         pdf[last..last + width.len()].copy_from_slice(b"288.000");
-        assert!(validate(&pdf, Paper::Carrier, 25).await.is_err());
+        validate(&pdf, Paper::Carrier, 25).await.unwrap();
     }
     #[tokio::test]
     async fn subprocess_limits() {

@@ -1,0 +1,54 @@
+*PPD-Adobe: "4.3"
+*FormatVersion: "4.3"
+*FileVersion: "1.0"
+*LanguageVersion: English
+*LanguageEncoding: ISOLatin1
+*PCFileName: "POLPL60.PPD"
+*Manufacturer: "Polono"
+*Product: "(PL60)"
+*ModelName: "Polono PL60"
+*ShortNickName: "Polono PL60 TSPL2"
+*NickName: "Polono PL60 TSPL2 Label Printer"
+*PSVersion: "(3010) 0"
+*LanguageLevel: "3"
+*ColorDevice: False
+*DefaultColorSpace: Gray
+*FileSystem: False
+*Throughput: "1"
+*LandscapeOrientation: Plus90
+*TTRasterizer: Type42
+
+*cupsFilter: "application/pdf 0 polono-tspl2"
+*cupsFilter: "application/vnd.cups-pdf 0 polono-tspl2"
+
+*OpenUI *PageSize/Page Size: PickOne
+*OrderDependency: 10 AnySetup *PageSize
+*DefaultPageSize: w288h432
+*PageSize w288h432/Shipping Label 4x6: "<</PageSize[288 432]>>setpagedevice"
+*PageSize w283h425/Unisend 100x150mm: "<</PageSize[283 425]>>setpagedevice"
+*PageSize w290h431/Posti 102x152mm: "<</PageSize[290 431]>>setpagedevice"
+*PageSize w162h288/A6: "<</PageSize[162 288]>>setpagedevice"
+*CloseUI: *PageSize
+
+*OpenUI *PageRegion/Page Region: PickOne
+*OrderDependency: 10 AnySetup *PageRegion
+*DefaultPageRegion: w288h432
+*PageRegion w288h432/Shipping Label 4x6: "<</PageSize[288 432]>>setpagedevice"
+*PageRegion w283h425/Unisend 100x150mm: "<</PageSize[283 425]>>setpagedevice"
+*PageRegion w290h431/Posti 102x152mm: "<</PageSize[290 431]>>setpagedevice"
+*PageRegion w162h288/A6: "<</PageSize[162 288]>>setpagedevice"
+*CloseUI: *PageRegion
+
+*DefaultImageableArea: w288h432
+*ImageableArea w288h432/Shipping Label 4x6: "0 0 288 432"
+*ImageableArea w283h425/Unisend 100x150mm: "0 0 283 425"
+*ImageableArea w290h431/Posti 102x152mm: "0 0 290 431"
+*ImageableArea w162h288/A6: "0 0 162 288"
+
+*DefaultPaperDimension: w288h432
+*PaperDimension w288h432/Shipping Label 4x6: "288 432"
+*PaperDimension w283h425/Unisend 100x150mm: "283 425"
+*PaperDimension w290h431/Posti 102x152mm: "290 431"
+*PaperDimension w162h288/A6: "162 288"
+
+*DefaultResolution: 203dpi

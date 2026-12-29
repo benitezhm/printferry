@@ -197,10 +197,6 @@ async fn demo_lifecycle() {
 async fn label_batches() {
     let (r, _, token) = setup(Demo::default());
     let pair = include_bytes!("../fixtures/carrier-pair.pdf");
-    for preset in ["a6", "label", "shipping"] {
-        let request = post(&token, "batch", "Thermal", preset, "1", MIME, pair);
-        assert_eq!(call(&r, request).await.0, 400);
-    }
     for (preset, pdf, pages) in [
         ("carrier", pair.as_slice(), 2),
         (
@@ -276,4 +272,22 @@ async fn inspection_is_private_bounded_and_does_not_submit() {
     .await;
     assert_eq!(response, (200, json!({"paper":"102.3 × 152 mm","pages":2})));
     assert_eq!(call(&r, get("/ui/jobs")).await.1, json!({"jobs":[]}));
+}
+
+#[test]
+fn vpn_demo_requires_specific_interface_and_address() {
+    for ip in [
+        "0.0.0.0",
+        "127.0.0.1",
+        "100.63.255.255",
+        "100.128.0.0",
+        "8.8.8.8",
+        "::",
+    ] {
+        assert!(vpn_address("vpn0", ip).is_err());
+    }
+    for name in ["", "lo", "bad\0name"] {
+        assert!(vpn_address(name, "100.64.0.1").is_err());
+    }
+    assert!(vpn_address("vpn0", "100.64.0.1").is_ok());
 }

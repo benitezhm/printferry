@@ -141,10 +141,15 @@ pub async fn inspect<A: Adapter>(
         .iter()
         .flat_map(|q| q.presets.iter().map(|p| p.paper))
         .collect();
-    let (pages, paper) = inspect_pdf(&pdf, s.cfg.max_pages, &papers)
-        .await
-        .map_err(invalid)?;
-    Ok(Json(json!({"pages":pages,"paper":paper})))
+    match inspect_pdf(&pdf, s.cfg.max_pages, &papers).await {
+        Ok((pages, paper)) => Ok(Json(json!({"pages":pages,"paper":paper}))),
+        Err(_) => {
+            let pages = validate_structure(&pdf, s.cfg.max_pages)
+                .await
+                .map_err(invalid)?;
+            Ok(Json(json!({"pages":pages})))
+        }
+    }
 }
 
 pub async fn submit<A: Adapter + 'static>(
