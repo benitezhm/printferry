@@ -48,10 +48,10 @@ Fedora x86_64 passed formatting, strict Clippy, thirteen Rust tests, a separate 
 
 PrintFerry's next phase positions it as a print capability for AI agents and agentic systems. The REST API already exists; this milestone makes it complete and discoverable.
 
-- [ ] Add `GET /api/v1/printers` response with full capability details (paper sizes, max pages/copies, queue status) so agents can self-discover what's available.
-- [ ] Add `GET /api/v1/jobs/{id}` long-poll or retry-after semantics so agents can wait for job completion without tight polling loops.
-- [ ] Publish an OpenAPI 3.1 specification (`docs/openapi.yaml`) describing all API routes, auth, error codes and examples.
-- [ ] Document the API for agent integration: example curl calls, Python snippet, and an iOS Shortcut example.
+- [x] Add `GET /api/v1/printers` response with full capability details (paper sizes, max pages/copies, queue status) so agents can self-discover what's available.
+- [x] Add `GET /api/v1/jobs/{id}` long-poll or retry-after semantics so agents can wait for job completion without tight polling loops.
+- [x] Publish an OpenAPI 3.1 specification (`docs/openapi.yaml`) describing all API routes, auth, error codes and examples.
+- [x] Document the API for agent integration: example curl calls, Python snippet, and an iOS Shortcut example.
 - [ ] Test the full agent workflow: discover printers → upload PDF → poll for completion → report result.
 
 ## M5 — MCP server
