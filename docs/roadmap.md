@@ -5,8 +5,8 @@ Work in small, testable milestones. Commit each independently, with clear accept
 ## M0 — Repository and hardware validation
 
 - [ ] Create personal GitHub repository `printferry`; confirm visibility and license.
-- [ ] Record printer model and USB IDs; create and test a CUPS queue on the Pi.
-- [ ] Determine actual media presets and verify generic shipping-label PDF scale and barcode.
+- [x] Record printer model and USB IDs; create and test a CUPS queue on the Pi.
+- [x] Determine actual media presets and verify generic shipping-label PDF scale and barcode.
 - [ ] Test remote browser over cellular with VPN connected; restrict peer-to-peer access rules.
 - [ ] Preserve deployment configuration locally; never commit secrets.
 
@@ -27,7 +27,7 @@ Work in small, testable milestones. Commit each independently, with clear accept
 - [x] Detect PDF size and page count before printing, select a unique preset and test queue changes in Chromium.
 - [x] Versioned API token authentication, idempotency and job routes.
 - [x] Tests: valid print, malformed/oversize PDF, invalid queue/preset, duplicate concurrent request, unknown submission outcome, auth and cross-origin cases.
-- [ ] Validate actual label dimensions and barcode readability on hardware.
+- [x] Validate actual label dimensions and barcode readability on hardware.
 - [x] Include synthetic label, two-page carrier, five-page A6, 4 × 6 in and A4 fixtures in the repository.
 
 ## M3 — Packaging and pilot
@@ -44,9 +44,30 @@ Work in small, testable milestones. Commit each independently, with clear accept
 
 Fedora x86_64 passed formatting, strict Clippy, thirteen Rust tests, a separate isolated cupsd null-queue test (including missing and disabled queues), release restart checks and the Chromium workflow. The sample unit passed systemd-analyze verify with the local executable path. The dependency license metadata was reviewed locally. Hosted CI and its advisory check remain pending. See [operations](operations.md) for limits and acceptance gaps.
 
+## M4 — Agent-ready API
+
+PrintFerry's next phase positions it as a print capability for AI agents and agentic systems. The REST API already exists; this milestone makes it complete and discoverable.
+
+- [ ] Add `GET /api/v1/printers` response with full capability details (paper sizes, max pages/copies, queue status) so agents can self-discover what's available.
+- [ ] Add `GET /api/v1/jobs/{id}` long-poll or retry-after semantics so agents can wait for job completion without tight polling loops.
+- [ ] Publish an OpenAPI 3.1 specification (`docs/openapi.yaml`) describing all API routes, auth, error codes and examples.
+- [ ] Document the API for agent integration: example curl calls, Python snippet, and an iOS Shortcut example.
+- [ ] Test the full agent workflow: discover printers → upload PDF → poll for completion → report result.
+
+## M5 — MCP server
+
+A lightweight MCP (Model Context Protocol) server that wraps the PrintFerry REST API, giving Claude Desktop and other MCP-compatible agents a `print` tool.
+
+- [ ] Implement `printferry-mcp` as a standalone component (Python or TypeScript) with tools: `list_printers`, `print_document`, `get_job_status`.
+- [ ] `print_document` accepts a base64-encoded PDF or a local file path, plus optional printer/preset/copies parameters. Returns a job ID and status.
+- [ ] Ship MCP server configuration example for Claude Desktop (`claude_desktop_config.json`).
+- [ ] Test with Claude Desktop: upload a shipping label PDF, print it, and confirm job status.
+- [ ] Publish `printferry-mcp` as an installable package (pip or npm).
+
 ## Later
 
 - [ ] Job cancellation, PNG/JPEG support, and reliable durable idempotency.
 - [ ] More thermal and ordinary printer hardware tests.
-- [ ] iOS Shortcut and example order-system integration.
+- [ ] Print preview in the web UI.
 - [ ] Optional broader private-network deployments and installation packages.
+- [ ] Multi-agent orchestration examples (e.g. order system agent triggers print agent).
