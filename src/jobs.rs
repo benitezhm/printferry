@@ -1,5 +1,7 @@
 use super::*;
 use axum::extract::{Multipart, Path, multipart::MultipartError};
+use axum::response::IntoResponse;
+use printferry::config::Paper;
 use sha2::{Digest, Sha256};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
@@ -49,6 +51,15 @@ pub async fn printers<A: Adapter>(State(s): State<Shared<A>>) -> Result<Json<Val
     for p in &s.cfg.printers {
         let mut item = json!(p);
         item["availability"] = json!(s.adapter.availability(&p.id).await);
+        for preset in item["presets"].as_array_mut().into_iter().flatten() {
+            if let Some(paper_str) = preset["paper"].as_str()
+                && let Ok(paper) = serde_json::from_value::<Paper>(json!(paper_str))
+            {
+                let (w, h) = paper.mm();
+                preset["width_mm"] = json!((w * 10.0).round() / 10.0);
+                preset["height_mm"] = json!((h * 10.0).round() / 10.0);
+            }
+        }
         data.push(item);
     }
     Ok(Json(
@@ -88,12 +99,21 @@ pub async fn list<A: Adapter>(State(s): State<Shared<A>>) -> Result<Json<Value>,
 pub async fn one<A: Adapter>(
     State(s): State<Shared<A>>,
     Path(id): Path<String>,
-) -> Result<Json<Value>, Error> {
-    history(s, Some(id))
+) -> Result<Response, Error> {
+    let job = history(s, Some(id))
         .await?
         .pop()
-        .map(Json)
-        .ok_or_else(|| error(Code::NOT_FOUND, "missing", "Job not found."))
+        .ok_or_else(|| error(Code::NOT_FOUND, "missing", "Job not found."))?;
+    let pending = matches!(
+        job.get("status").and_then(|s| s.as_str()),
+        Some("queued" | "held" | "processing" | "unknown")
+    );
+    let mut res = Json(job).into_response();
+    if pending {
+        res.headers_mut()
+            .insert("retry-after", "3".parse().unwrap());
+    }
+    Ok(res)
 }
 fn invalid(reason: &str) -> Error {
     error(Code::BAD_REQUEST, "invalid", reason)
