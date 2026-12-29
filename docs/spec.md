@@ -5,11 +5,11 @@ Date: 2026-12-28
 
 ## 1. Product and target
 
-PrintFerry is a small self-hosted gateway that makes existing CUPS printers usable from mobile Safari and other browsers over an authenticated private connection. It is not a printer driver, remote-access service, document management system, or replacement for CUPS.
+PrintFerry is a small self-hosted gateway that makes existing CUPS printers usable from mobile browsers, REST clients, and AI agents over an authenticated private connection. It is not a printer driver, remote-access service, document management system, or replacement for CUPS.
 
 The initial acceptance environment is Raspberry Pi Zero 2 W: ARM64 Linux, 512 MB RAM, 32 GB microSD, USB thermal label printer, and an intermittent/low-data 4G uplink. The primary workflow is printing shipping-label PDFs; another CUPS queue may later handle A4 invoices.
 
-Target users: a trusted small team, Raspberry Pi enthusiasts, and home users. No multi-tenant SaaS.
+Target users: a trusted small team, Raspberry Pi enthusiasts, home users, and developers who want to give their AI agents (Claude, etc.) the ability to print physical documents. No multi-tenant SaaS.
 
 ## 2. Design decisions
 
@@ -21,7 +21,7 @@ Target users: a trusted small team, Raspberry Pi enthusiasts, and home users. No
 | Printing | Existing local CUPS; initially use a narrow command adapter for submission and IPP or CUPS commands for inspection |
 | Deployment | One released binary plus configuration and systemd service; arm64 and x86_64 Linux |
 | Persistent state | No required database in v0.1; CUPS owns the queue. Minimal in-memory session and request-deduplication state |
-| Network | Loopback only with trusted reverse proxy for remote access; no external CDN or telemetry |
+| Network | Loopback with trusted reverse proxy for remote access, plus explicit VPN-only demo mode; no external CDN or telemetry |
 | License | Apache-2.0, pending maintainer confirmation before first public release |
 | Repository | Personal GitHub account; never embed deployment credentials or customer data |
 
@@ -51,6 +51,10 @@ Choose an ordinary document queue and its A4 preset. A4 is supported in the data
 
 An authenticated API client uploads the same PDF and specifies an approved queue/profile. It receives a job ID and can query its status. The API can later be called from an iOS Shortcut, a warehouse tool, or a backend service that has private network access. No public webhook or third-party cloud is required.
 
+### 3.4 Agent printing via MCP
+
+An AI agent (e.g. Claude Desktop, a custom agent using the Claude API, or any MCP-compatible client) discovers available printers and their capabilities, submits a PDF for printing, and monitors job status — all through the MCP protocol. The MCP server is a lightweight wrapper around the REST API and runs alongside PrintFerry. The agent needs only private network access and a valid API token. This enables workflows where an order management agent can automatically print shipping labels without human intervention beyond initial setup.
+
 ## 4. Functional scope
 
 ### Must have
@@ -73,6 +77,12 @@ An authenticated API client uploads the same PDF and specifies an approved queue
 - PNG/JPEG input with explicit print size and orientation, converted safely.
 - User-friendly job state polling with backoff and refresh only while the UI is open.
 - Optional downloadable ARM64 and x86_64 release builds, checksum and installation guide.
+
+### Should have, after agent API
+
+- MCP server (`printferry-mcp`) exposing `list_printers`, `print_document` and `get_job_status` tools for Claude Desktop and other MCP clients.
+- OpenAPI 3.1 specification for the REST API so any agent framework can auto-generate a print tool.
+- Agent-friendly printer discovery: capabilities, paper sizes, status in a single call.
 
 ### Not in v0.1
 
@@ -172,7 +182,7 @@ Use local lpstat for scheduler acceptance, lp for submission and ipptool job att
 
 ### Runtime and API contract
 
-- Bind only 127.0.0.1. Use the exact configured origin, HTTPS for remote access. The service ignores forwarding headers. Demo requires an explicit flag and uses synthetic queues with the same validation, authentication and limits.
+- Bind only 127.0.0.1 by default. Use the exact configured origin, HTTPS for remote production access. The explicit Linux demo option `--demo HASH_FILE --vpn-only DEVICE IPV4` binds to both the specified VPN device and its specific RFC 1918 or shared IPv4 address. It uses that HTTP origin for CSRF checks. Require an encrypted VPN with restricted peers. No fallback to a wildcard interface. This exception is unavailable with real printing. The service ignores forwarding headers. Demo requires an explicit flag and uses synthetic queues with the same validation, authentication and limits.
 - Browser login uses an operator password, an exact Origin check and a required custom header (no cross-origin preflight permission). Further browser writes require the session-specific random CSRF token as well. Up to 32 server sessions expire after eight hours. API routes only accept Authorization with a Bearer token. Global per-minute limits are eight login attempts, 30 submissions and 240 authenticated operations including login. One password verification, one upload and two inspection requests can run concurrently.
 - GET /readyz checks utility presence without scheduler details. GET /api/v1/printers returns demo (boolean), max_pages, max_mib, max_copies (integers) and printers (array). Each printer has id, name, availability (accepting, stopped or unknown) and presets (array of id, paper and media strings). Acceptance describes the scheduler only.
 - POST /api/v1/jobs requires exactly four multipart fields. Use file (application/pdf), queue and preset (configured IDs), and copies (positive integer within limit). Optional Idempotency-Key accepts 1–128 printable non-space ASCII bytes. A concurrent upload receives 429. Once recorded, the same key and payload return the original receipt, including ambiguous results. A different payload returns 409. Entries expire after 24 hours, eviction beyond 256 entries or restart, whichever comes first.

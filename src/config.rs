@@ -23,7 +23,7 @@ pub struct Preset {
     pub paper: Paper,
     pub media: String,
 }
-#[derive(Serialize, Deserialize, Clone, Copy)]
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq)]
 pub enum Paper {
     #[serde(rename = "100 × 150 mm")]
     Label,

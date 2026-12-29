@@ -78,15 +78,15 @@ function start() {
   };
   function destination(keep) {
     const p = selected(), previous = preset.value;
-    const options = (p?.presets || []).filter(s => !detected || s.paper === detected.paper);
+    const options = (p?.presets || []).filter(s => !detected || !detected.paper || s.paper === detected.paper);
     preset.replaceChildren(...options.map(s => new Option(
-      detected && options.length > 1 ? s.paper + ' · ' + s.id : s.paper, s.id)));
-    if (detected && options.length !== 1) {
+      options.length > 1 ? s.paper + ' · ' + s.id : s.paper, s.id)));
+    if (detected && detected.paper && options.length !== 1) {
       preset.prepend(new Option(options.length ? 'Select preset' : 'No match', ''));
       preset.value = '';
     }
     if (keep && options.some(s => s.id === previous)) preset.value = previous;
-    if (detected && p && !options.length) {
+    if (detected && detected.paper && p && !options.length) {
       const other = printers.find(q => q.presets.some(s => s.paper === detected.paper));
       message('This PDF needs ' + detected.paper + '. Choose ' + (other?.name || 'a compatible printer') + '.', true);
     }
@@ -106,7 +106,9 @@ function start() {
       file.value = '';
     }
     const current = file.files[0];
-    key = current ? crypto.randomUUID() : null;
+    // getRandomValues is also available on private HTTP origins.
+    key = current ? Array.from(crypto.getRandomValues(new Uint8Array(16)),
+      byte => byte.toString(16).padStart(2, '0')).join('') : null;
     byId('filename').textContent = current ? current.name : 'Drop your PDF here';
     byId('hint').textContent = current ? 'PDF · ' + Math.ceil(current.size / 1024) + ' KB' : emptyHint;
     drop.querySelector('.browse').textContent = current ? 'Change PDF' : 'Choose PDF';
@@ -121,7 +123,7 @@ function start() {
         const info = await request('inspect', current);
         if (selection !== key) return;
         detected = info;
-        byId('hint').textContent = info.pages + (info.pages === 1 ? ' page' : ' pages') + ' · ' + info.paper;
+        byId('hint').textContent = info.pages + (info.pages === 1 ? ' page' : ' pages') + (info.paper ? ' · ' + info.paper : '');
         destination(false);
       } catch (e) {
         if (selection !== key) return;
