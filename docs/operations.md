@@ -39,20 +39,26 @@ target/release/printferry serve config.local.toml secrets/credentials.toml
 
 The app listens on IPv4 loopback by default. For API integration see [the contract](spec.md#runtime-and-api-contract). Use an Authorization bearer header from a secret store and a fresh random Idempotency-Key per intended job. Preserve the same key across checks for an uncertain request. Never automatically resubmit.
 
-## VPN-only demo on Linux
+## LAN or remote demo on Linux
 
-Only use synthetic documents and separate demo credentials. The VPN must encrypt transport and restrict port 8787 to approved peers. The application cannot verify the selected interface is a VPN. The browser uses HTTP inside the tunnel. Use HTTPS for production.
+Only use synthetic documents and separate demo credentials. Use HTTPS for production.
 
-For a non-root boot service, install the ARM64 executable at ~/.local/bin/printferry and create ~/.config/printferry with mode 0700. Run `~/.local/bin/printferry init ~/.config/printferry/demo.toml` in a private terminal and save the generated credentials. Set VPN_DEVICE and VPN_IPV4 on separate lines in ~/.config/printferry/demo.env using the actual tunnel device and its private or shared IPv4 address. Copy [printferry-demo.service](../deploy/printferry-demo.service) to ~/.config/systemd/user/ and run:
+For a non-root boot service, install the executable at ~/.local/bin/printferry and create ~/.config/printferry with mode 0700. Run `~/.local/bin/printferry init ~/.config/printferry/demo.toml` in a private terminal and save the generated credentials. Copy [printferry.service](../deploy/printferry-demo.service) to ~/.config/systemd/user/ and run:
 
 ```sh
 loginctl enable-linger "$USER"
 systemctl --user daemon-reload
-systemctl --user enable --now printferry-demo.service
-systemctl --user status printferry-demo.service
+systemctl --user enable --now printferry.service
+systemctl --user status printferry.service
 ```
 
-Lingering starts the user's enabled services without an interactive login. The unit retries every ten seconds if the VPN is late. Open the tunnel IPv4 address on HTTP port 8787 from a permitted peer. If the interface is recreated or its address changes, update demo.env as needed and restart the unit. Stop the demo with `systemctl --user disable --now printferry-demo.service` before migrating to a production service. Disable lingering only if no other user services require it.
+By default, PrintFerry binds to `127.0.0.1`. To accept connections from other devices on the network, pass `--bind ADDRESS` with a LAN or VPN IP:
+
+```sh
+printferry serve config.toml credentials.toml --bind 192.168.1.50
+```
+
+Lingering starts the user's enabled services without an interactive login. Stop the demo with `systemctl --user disable --now printferry.service` before migrating to a production service. Disable lingering only if no other user services require it.
 
 ## Private deployment checklist
 

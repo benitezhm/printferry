@@ -1,6 +1,6 @@
 # PrintFerry API guide
 
-Base URL: your PrintFerry origin (e.g. `http://100.99.61.170:8787` over VPN, `https://print.example.com` with reverse proxy).
+Base URL: your PrintFerry origin (e.g. `http://127.0.0.1:8787` locally, `http://192.168.1.50:8787` on LAN with `--bind`, or `https://print.example.com` with a reverse proxy).
 
 All API routes require a Bearer token in the `Authorization` header. Generate credentials with:
 

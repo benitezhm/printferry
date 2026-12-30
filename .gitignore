@@ -11,3 +11,4 @@ uploads/
 
 # Local shipping documents must never be committed.
 /fixtures/shipping-label*.pdf
+__pycache__/
