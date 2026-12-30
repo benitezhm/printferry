@@ -61,7 +61,7 @@ A lightweight MCP (Model Context Protocol) server that wraps the PrintFerry REST
 - [x] Implement `printferry-mcp` as a standalone component (Python) with tools: `list_printers`, `print_document`, `get_job_status`.
 - [x] `print_document` accepts a local file path, plus optional printer/preset/copies parameters. Returns a job ID and status.
 - [x] Ship MCP server configuration example for Claude Desktop (`claude_desktop_config.json`).
-- [ ] Test with Claude Desktop: upload a shipping label PDF, print it, and confirm job status.
+- [x] Test with MCP agent: list printers, print a shipping label PDF, and confirm job status.
 - [x] Publish `printferry-mcp` as an installable package (pip).
 
 ## Later
