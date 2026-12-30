@@ -52,17 +52,17 @@ PrintFerry's next phase positions it as a print capability for AI agents and age
 - [x] Add `GET /api/v1/jobs/{id}` long-poll or retry-after semantics so agents can wait for job completion without tight polling loops.
 - [x] Publish an OpenAPI 3.1 specification (`docs/openapi.yaml`) describing all API routes, auth, error codes and examples.
 - [x] Document the API for agent integration: example curl calls, Python snippet, and an iOS Shortcut example.
-- [ ] Test the full agent workflow: discover printers → upload PDF → poll for completion → report result.
+- [x] Test the full agent workflow: discover printers → upload PDF → poll for completion → report result.
 
 ## M5 — MCP server
 
 A lightweight MCP (Model Context Protocol) server that wraps the PrintFerry REST API, giving Claude Desktop and other MCP-compatible agents a `print` tool.
 
-- [ ] Implement `printferry-mcp` as a standalone component (Python or TypeScript) with tools: `list_printers`, `print_document`, `get_job_status`.
-- [ ] `print_document` accepts a base64-encoded PDF or a local file path, plus optional printer/preset/copies parameters. Returns a job ID and status.
-- [ ] Ship MCP server configuration example for Claude Desktop (`claude_desktop_config.json`).
+- [x] Implement `printferry-mcp` as a standalone component (Python) with tools: `list_printers`, `print_document`, `get_job_status`.
+- [x] `print_document` accepts a local file path, plus optional printer/preset/copies parameters. Returns a job ID and status.
+- [x] Ship MCP server configuration example for Claude Desktop (`claude_desktop_config.json`).
 - [ ] Test with Claude Desktop: upload a shipping label PDF, print it, and confirm job status.
-- [ ] Publish `printferry-mcp` as an installable package (pip or npm).
+- [x] Publish `printferry-mcp` as an installable package (pip).
 
 ## Later
 

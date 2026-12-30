@@ -1,14 +1,13 @@
 [Unit]
-Description=PrintFerry VPN demo
-# The VPN interface may appear well after login or boot.
-StartLimitIntervalSec=0
+Description=PrintFerry private PDF gateway
+After=network-online.target
+Wants=network-online.target
 
 [Service]
-Type=exec
-EnvironmentFile=%h/.config/printferry/demo.env
-ExecStart=%h/.local/bin/printferry --demo %h/.config/printferry/demo.toml --vpn-only ${VPN_DEVICE} ${VPN_IPV4}
-Restart=always
-RestartSec=10
+Type=simple
+ExecStart=%h/.local/bin/printferry serve %h/.config/printferry/config.toml %h/.config/printferry/demo.toml
+Restart=on-failure
+RestartSec=5
 UMask=0077
 NoNewPrivileges=yes
 LimitCORE=0
