@@ -71,3 +71,4 @@ A lightweight MCP (Model Context Protocol) server that wraps the PrintFerry REST
 - [ ] Print preview in the web UI.
 - [ ] Optional broader private-network deployments and installation packages.
 - [ ] Multi-agent orchestration examples (e.g. order system agent triggers print agent).
+- [ ] Windows Print Spooler adapter and direct IPP support for environments without CUPS.
