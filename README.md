@@ -6,7 +6,7 @@
 
 **Give your agents the ability to print.**
 
-PrintFerry is a self-hosted print gateway for CUPS. It lets humans print from a phone or browser, and gives AI agents a REST API and MCP server to print documents programmatically. A single ~2 MB Rust binary runs on a Raspberry Pi Zero 2 W or any Linux host -- no container, database, Node.js or cloud dependency required.
+PrintFerry is a self-hosted print gateway that lets humans print from a phone or browser, and gives AI agents a REST API and MCP server to print documents programmatically. It delegates spooling, drivers and device management to your local print system (currently CUPS). A single ~2 MB Rust binary runs on a Raspberry Pi Zero 2 W or any Linux host -- no container, database, Node.js or cloud dependency required.
 
 <p align="center">
   <img src="demo.png" alt="PrintFerry web UI and agent API" width="800">
@@ -18,7 +18,7 @@ PrintFerry is a self-hosted print gateway for CUPS. It lets humans print from a 
 - **REST API** -- authenticated endpoints with OpenAPI 3.1 spec, idempotency keys, Retry-After headers
 - **MCP server** -- `printferry-mcp` Python package for Claude Desktop, Claude Code and other MCP-compatible agents
 - **Thermal label support** -- validated with Polono PL60 for shipping labels (100x150 mm, 4x6 in, A6, carrier)
-- **Any CUPS printer** -- label printers, office printers, anything with a CUPS queue
+- **Any printer** -- label printers, office printers, anything your print system can reach
 - **Secure by default** -- loopback bind, bearer token auth, CSRF protection, rate limiting, bounded uploads
 - **Network agnostic** -- works over LAN, VPN, reverse proxy; no vendor lock-in
 - **Small footprint** -- ~2.3 MB static binary, runs on 512 MB RAM
@@ -86,12 +86,12 @@ Human (browser) / AI agent (API, MCP)
                 |
      PrintFerry  [auth, validation, job tracking]
                 |
-     Local CUPS  [spooling, drivers, device management]
+     Print system [spooling, drivers, device management] (CUPS today)
                 |
      Printer     [thermal labels, office documents, ...]
 ```
 
-PrintFerry delegates all driver and spooling work to CUPS. It does not bundle or implement printer drivers.
+PrintFerry delegates all driver and spooling work to the local print system. It does not bundle or implement printer drivers. The current adapter targets CUPS (Linux and macOS).
 
 ## Development
 

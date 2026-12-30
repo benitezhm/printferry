@@ -132,7 +132,7 @@ All errors return `{"error": "<code>", "message": "<human-readable>"}`.
 
 ## Agent integration
 
-AI agents can use this REST API directly with a Bearer token. An MCP server (`printferry-mcp`) exposing `list_printers`, `print_document`, and `get_job_status` tools is planned — see [roadmap](roadmap.md) milestone M5.
+AI agents can use this REST API directly with a Bearer token. The MCP server (`printferry-mcp`) exposes `list_printers`, `print_document`, and `get_job_status` tools — see [mcp/README.md](../mcp/README.md) for setup.
 
 ## iOS Shortcuts
 
