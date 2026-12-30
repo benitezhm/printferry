@@ -275,19 +275,11 @@ async fn inspection_is_private_bounded_and_does_not_submit() {
 }
 
 #[test]
-fn vpn_demo_requires_specific_interface_and_address() {
-    for ip in [
-        "0.0.0.0",
-        "127.0.0.1",
-        "100.63.255.255",
-        "100.128.0.0",
-        "8.8.8.8",
-        "::",
-    ] {
-        assert!(vpn_address("vpn0", ip).is_err());
+fn bind_rejects_loopback_and_unspecified() {
+    for ip in ["0.0.0.0", "127.0.0.1", "127.0.0.2", "::", "not-an-ip"] {
+        assert!(parse_bind(ip).is_err());
     }
-    for name in ["", "lo", "bad\0name"] {
-        assert!(vpn_address(name, "100.64.0.1").is_err());
-    }
-    assert!(vpn_address("vpn0", "100.64.0.1").is_ok());
+    assert!(parse_bind("192.168.1.50").is_ok());
+    assert!(parse_bind("10.0.0.1").is_ok());
+    assert!(parse_bind("100.64.0.1").is_ok());
 }

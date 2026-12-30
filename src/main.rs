@@ -247,17 +247,10 @@ fn router<A: Adapter + 'static>(cfg: Config, auth: Credentials, adapter: A, demo
         .with_state(s)
 }
 
-// Only explicit demo invocations may bind to an overlay interface.
-fn vpn_address(device: &str, address: &str) -> Result<Ipv4Addr, &'static str> {
-    let ip: Ipv4Addr = address.parse().map_err(|_| "Expected a VPN IPv4 address")?;
-    let [a, b, _, _] = ip.octets();
-    if device.is_empty()
-        || device.len() >= libc::IFNAMSIZ
-        || device == "lo"
-        || device.contains('\0')
-        || !(ip.is_private() || (a == 100 && (64..=127).contains(&b)))
-    {
-        return Err("Specify a VPN interface and private or shared IPv4 address");
+fn parse_bind(address: &str) -> Result<Ipv4Addr, &'static str> {
+    let ip: Ipv4Addr = address.parse().map_err(|_| "Expected an IPv4 address")?;
+    if ip.is_loopback() || ip.is_unspecified() {
+        return Err("Use a private or link-local IPv4 address (not 127.x or 0.0.0.0)");
     }
     Ok(ip)
 }
@@ -269,10 +262,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let args: Vec<_> = std::env::args().skip(1).collect();
     let len = args.len();
-    let (args, vpn) = if len >= 3 && args[len - 3] == "--vpn-only" {
-        let ip = vpn_address(&args[len - 2], &args[len - 1])?;
-        let device = args[len - 2].clone();
-        (&args[..len - 3], Some((device, ip)))
+    let (args, bind_ip) = if len >= 2 && args[len - 2] == "--bind" {
+        let ip = parse_bind(&args[len - 1])?;
+        (&args[..len - 2], Some(ip))
     } else {
         (&args[..], None)
     };
@@ -315,18 +307,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         ),
         _ => {
             return Err(
-                "Usage: printferry --demo [HASH_FILE] | init HASH_FILE | serve CONFIG HASH_FILE  [--vpn-only DEVICE IPV4]"
+                "Usage: printferry --demo [HASH_FILE] | init HASH_FILE | serve CONFIG HASH_FILE  [--bind ADDRESS]"
                     .into(),
             );
         }
     };
-    let listener = if let Some((ref device, ip)) = vpn {
-        let socket = tokio::net::TcpSocket::new_v4()?;
-        socket.set_reuseaddr(true)?;
-        socket2::SockRef::from(&socket).bind_device(Some(device.as_bytes()))?;
-        socket.bind((ip, cfg.port).into())?;
+    let listener = if let Some(ip) = bind_ip {
         cfg.origin = format!("http://{ip}:{}", cfg.port);
-        socket.listen(128)?
+        tokio::net::TcpListener::bind((ip, cfg.port)).await?
     } else {
         tokio::net::TcpListener::bind(("127.0.0.1", cfg.port)).await?
     };

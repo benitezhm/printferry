@@ -16,7 +16,7 @@ uv pip install .
 Set two environment variables:
 
 ```sh
-export PRINTFERRY_URL="http://100.99.61.170:8787"   # your PrintFerry instance
+export PRINTFERRY_URL="http://your-printferry-host:8787"   # your PrintFerry instance
 export PRINTFERRY_TOKEN="your-api-token-here"        # from `printferry init`
 ```
 
@@ -30,7 +30,7 @@ Add to `claude_desktop_config.json`:
     "printferry": {
       "command": "printferry-mcp",
       "env": {
-        "PRINTFERRY_URL": "http://100.99.61.170:8787",
+        "PRINTFERRY_URL": "http://your-printferry-host:8787",
         "PRINTFERRY_TOKEN": "your-api-token-here"
       }
     }
@@ -42,7 +42,7 @@ Add to `claude_desktop_config.json`:
 
 ```sh
 claude mcp add printferry -- printferry-mcp \
-  --env PRINTFERRY_URL=http://100.99.61.170:8787 \
+  --env PRINTFERRY_URL=http://your-printferry-host:8787 \
   --env PRINTFERRY_TOKEN=your-api-token-here
 ```
 
