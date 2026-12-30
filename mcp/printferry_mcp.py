@@ -5,9 +5,9 @@ import os
 from pathlib import Path
 
 import httpx
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
-mcp = FastMCP("printferry")
+mcp = MCPServer("printferry")
 
 
 def _url() -> str:
