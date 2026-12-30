@@ -54,8 +54,26 @@ claude mcp add printferry -- printferry-mcp \
 | `print_document` | Print a PDF file (auto-selects printer/preset if not specified) |
 | `get_job_status` | Check whether a print job completed |
 
-## Example
+### print_document parameters
+
+| Parameter | Required | Description |
+|-----------|----------|-------------|
+| `file_path` | Yes | Absolute path to a PDF file on the local filesystem |
+| `queue` | No | Printer queue ID (from `list_printers`). Defaults to first accepting printer |
+| `preset` | No | Paper preset ID. Defaults to first preset on selected printer |
+| `copies` | No | Number of copies (default 1) |
+| `idempotency_key` | No | Key for safe retries. Same key + same payload = same result. If omitted, derived from file content + options (identical calls auto-deduplicate) |
+
+## Filesystem access
+
+`print_document` reads the file at `file_path` from the local filesystem of the machine running the MCP server. The agent can only print files it can reference by path. The MCP server does not restrict which paths can be read — access control is the responsibility of the MCP client and the host operating system.
+
+## Example workflow
 
 > "Print the shipping label at ~/Downloads/label.pdf"
 
-The agent calls `list_printers` to find available printers, then `print_document` with the file path, and optionally `get_job_status` to confirm.
+1. Agent calls `list_printers` to discover available printers and presets.
+2. Agent calls `print_document(file_path="~/Downloads/label.pdf")` — printer and preset are auto-selected.
+3. Agent calls `get_job_status(job_id="...")` to confirm the job reached the printer.
+4. If status is non-terminal (`queued`, `processing`), agent polls again after 5–10 seconds.
+5. `completed` means the print system processed the job — not that paper was physically printed.

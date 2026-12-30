@@ -38,7 +38,7 @@ Work in small, testable milestones. Commit each independently, with clear accept
 - [x] Document configuration and private HTTPS/VPN setup, operational limits, CUPS spool hygiene, troubleshooting, and supported-device evidence.
 - [ ] Test restart and outage recovery, mobile test over 4G, and warehouse connection.
 - [ ] Record realistic memory and network usage on Pi Zero 2 W.
-- [ ] Release v0.1.0 with checksummed binaries once the acceptance criteria are met.
+- [x] Release v0.1.0 with checksummed binaries on GitHub.
 
 ## Software verification
 

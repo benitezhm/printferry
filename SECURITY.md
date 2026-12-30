@@ -1,7 +1,17 @@
 # Security policy
 
-PrintFerry is an unreleased software MVP and is not production-ready.
+## Supported versions
 
-Before deployment, follow the security, privacy and operational requirements in docs/spec.md. Use a private network, authenticate all print and queue operations, keep CUPS and PDF filters patched, and run as a dedicated non-root service account. Do not expose unauthenticated CUPS or PrintFerry services to a public network.
+| Version | Supported |
+|---------|-----------|
+| 0.1.x   | Yes       |
 
-Report vulnerabilities privately through GitHub private vulnerability reporting once the maintainer has enabled it. Do not post passwords, auth links, private network details, customer documents, or exploitable reproduction material in public issues. The maintainer should enable private reporting and provide a contact path before the first public release.
+PrintFerry is early-stage software. It has been tested on Fedora x86_64 with an isolated CUPS null queue and cross-built for aarch64 Linux. The security model is designed for private networks with trusted operators. See [docs/operations.md](docs/operations.md) for deployment guidance and known acceptance gaps.
+
+## Reporting a vulnerability
+
+Report vulnerabilities privately through [GitHub private vulnerability reporting](https://github.com/benitezhm/printferry/security/advisories/new). Do not post passwords, auth links, private network details, customer documents, or exploitable reproduction material in public issues.
+
+## Deployment guidance
+
+Before deployment, follow the security, privacy and operational requirements in [docs/spec.md](docs/spec.md). Use a private network, authenticate all print and queue operations, keep your print system and PDF filters patched, and run as a dedicated non-root service account. Do not expose unauthenticated services to a public network.

@@ -136,7 +136,7 @@ fn unknown(id: &str) -> Error {
     (
         Code::BAD_GATEWAY,
         Json(
-            json!({"error":"unknown","id":id,"message":"Submission uncertain. Check CUPS before printing again."}),
+            json!({"error":"unknown","id":id,"message":"Submission uncertain. Check job status before printing again."}),
         ),
     )
 }
@@ -273,7 +273,7 @@ pub async fn submit<A: Adapter + 'static>(
         return Err(error(
             Code::SERVICE_UNAVAILABLE,
             "unavailable",
-            "Queue unavailable. Check the scheduler and refresh.",
+            "Queue unavailable. Check the print system and refresh.",
         ));
     }
     let queue = q.id.clone();

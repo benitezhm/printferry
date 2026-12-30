@@ -182,7 +182,7 @@ async fn home<A: Adapter>(State(s): State<Shared<A>>, h: HeaderMap) -> Html<Stri
                 },
             )
             .replace("@csrf", csrf.as_deref().unwrap_or("login"))
-            .replace("@mode", if s.demo { "Demo mode" } else { "Local CUPS" })
+            .replace("@mode", if s.demo { "Demo mode" } else { "Connected" })
             .replace("@demo", if s.demo { "true" } else { "false" })
             .replace("@max", &s.cfg.max_copies.to_string())
             .replace("@size", &s.cfg.max_mib.to_string())
@@ -320,7 +320,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     println!(
         "PrintFerry {} at {}",
-        if demo { "demo" } else { "CUPS" },
+        if demo { "demo" } else { "serving" },
         cfg.origin
     );
     let app = if demo {

@@ -25,11 +25,30 @@ PrintFerry is a self-hosted print gateway that lets humans print from a phone or
 
 ## Quick start
 
+### Precompiled binaries
+
+Download from [GitHub releases](https://github.com/benitezhm/printferry/releases):
+
+```sh
+# x86_64 Linux
+curl -LO https://github.com/benitezhm/printferry/releases/latest/download/printferry-x86_64-linux
+chmod +x printferry-x86_64-linux && mv printferry-x86_64-linux printferry
+
+# aarch64 Linux (Raspberry Pi)
+curl -LO https://github.com/benitezhm/printferry/releases/latest/download/printferry-aarch64-linux
+chmod +x printferry-aarch64-linux && mv printferry-aarch64-linux printferry
+```
+
+**Runtime dependencies** (not bundled): `pdfinfo` (poppler-utils) and `prlimit` (util-linux). For real printing, also `lp`, `lpstat`, `ipptool` (cups-client, cups-ipp-utils).
+
 ### Demo mode (no printer needed)
 
 ```sh
-# Requires Linux, stable Rust 2024 edition, poppler-utils, util-linux
+# From source (requires stable Rust 2024 edition)
 cargo run --locked -- --demo
+
+# Or with the downloaded binary
+./printferry --demo
 ```
 
 Open http://127.0.0.1:8787, log in with the temporary password from the terminal, and try the [sample fixtures](fixtures/).
@@ -39,9 +58,8 @@ Open http://127.0.0.1:8787, log in with the temporary password from the terminal
 See the [operations guide](docs/operations.md) for full setup. The short version:
 
 ```sh
-cargo build --locked --release
-./target/release/printferry init credentials.toml
-./target/release/printferry serve config.toml credentials.toml
+./printferry init credentials.toml
+./printferry serve config.toml credentials.toml
 ```
 
 Use `--bind ADDRESS` to listen on a LAN or VPN IP instead of loopback.
@@ -64,6 +82,35 @@ curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8787/api/v1/jobs/{id}
 ```
 
 See the [API guide](docs/api-guide.md) and [OpenAPI spec](docs/openapi.yaml) for full details.
+
+### Complete agent workflow (Python)
+
+```python
+import requests, time
+
+BASE = "http://127.0.0.1:8787"
+HEADERS = {"Authorization": f"Bearer {TOKEN}"}
+
+# 1. Discover printers
+printers = requests.get(f"{BASE}/api/v1/printers", headers=HEADERS).json()
+queue = printers["printers"][0]["id"]
+preset = printers["printers"][0]["presets"][0]["id"]
+
+# 2. Submit a print job with idempotency
+job = requests.post(
+    f"{BASE}/api/v1/jobs",
+    headers={**HEADERS, "Idempotency-Key": "order-10755-label"},
+    files={"file": ("label.pdf", open("label.pdf", "rb"), "application/pdf")},
+    data={"queue": queue, "preset": preset, "copies": "1"},
+).json()
+
+# 3. Poll until terminal
+while job["status"] not in ("completed", "canceled", "aborted"):
+    time.sleep(5)
+    job = requests.get(f"{BASE}/api/v1/jobs/{job['id']}", headers=HEADERS).json()
+
+print(f"Final status: {job['status']}")
+```
 
 ### MCP server
 
