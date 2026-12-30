@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
 publish = false
+description = "Self-hosted print gateway for humans and AI agents"
+repository = "https://github.com/benitezhm/printferry"
+homepage = "https://github.com/benitezhm/printferry"
 
 [dependencies]
 argon2 = "0.5"

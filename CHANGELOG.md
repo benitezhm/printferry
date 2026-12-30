@@ -1,0 +1,35 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [0.1.0] - 2026-12-30
+
+### Added
+
+- Mobile-first web UI for PDF upload, printer/preset selection, copy count and job status.
+- REST API (`/api/v1/`) with bearer token authentication, idempotency keys and Retry-After headers.
+- MCP server (`printferry-mcp`) with `list_printers`, `print_document` and `get_job_status` tools.
+- OpenAPI 3.1 specification and API integration guide.
+- CUPS adapter with validated queue/preset submission, bounded subprocesses and timeout handling.
+- Demo mode (`--demo`) with synthetic queues for testing without a printer.
+- `--bind ADDRESS` flag for listening on a LAN or VPN address instead of loopback.
+- Paper dimension reporting (`width_mm`, `height_mm`) on the printers endpoint.
+- PDF page-size detection with automatic preset matching and multi-label batch support.
+- Thermal label presets: 100x150 mm, 4x6 in, A6, 102.3x152 mm carrier labels.
+- Cross-compilation support for `aarch64-unknown-linux-musl` (Raspberry Pi).
+- systemd service example, operations guide and deployment documentation.
+
+### Security
+
+- Loopback-only bind by default; explicit `--bind` required for network access.
+- Argon2id password hashing for operator login.
+- Bearer token authentication for all API routes.
+- CSRF protection with per-session tokens and Origin checks.
+- Rate limiting: 8 login attempts, 30 submissions, 240 authenticated ops per minute.
+- Bounded uploads (configurable max file size, page count and copy count).
+- No shell interpolation, no arbitrary CUPS options, no default credentials.
+- Refuses to run as root.
+
+[0.1.0]: https://github.com/benitezhm/printferry/releases/tag/v0.1.0
