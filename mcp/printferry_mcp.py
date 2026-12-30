@@ -1,6 +1,6 @@
 """PrintFerry MCP server — gives AI agents the ability to print."""
 
-import json
+import hashlib
 import os
 from pathlib import Path
 
@@ -33,8 +33,9 @@ async def list_printers() -> str:
     """List available printers, their status, and paper presets.
 
     Returns printer names, availability (accepting/stopped/unknown),
-    and configured paper presets with dimensions. Use this to discover
-    which printers and paper sizes are available before printing.
+    and configured paper presets with dimensions. Call this first to
+    discover which printers and paper sizes are available before printing.
+    Pass a printer's queue ID and preset ID to print_document.
     """
     async with httpx.AsyncClient(timeout=15) as client:
         r = await client.get(f"{_url()}/api/v1/printers", headers=_headers())
@@ -62,6 +63,7 @@ async def print_document(
     queue: str | None = None,
     preset: str | None = None,
     copies: int = 1,
+    idempotency_key: str | None = None,
 ) -> str:
     """Print a PDF document on a PrintFerry-connected printer.
 
@@ -72,11 +74,19 @@ async def print_document(
         preset: Paper preset ID (from list_printers). If omitted, uses
                 the first preset on the selected printer.
         copies: Number of copies to print (default 1).
+        idempotency_key: Optional key for safe retries. If the same key
+                         and payload are sent again, the original receipt
+                         is returned instead of printing a second time.
+                         If omitted, a key is derived from the file content,
+                         queue, preset, and copies — so identical calls are
+                         automatically deduplicated.
 
     Returns:
         Job ID and submission status. A 'completed' status means the
-        CUPS print scheduler processed the job — it is NOT confirmation
-        that paper was physically printed or that output is correct.
+        print system processed the job — it is NOT confirmation that
+        paper was physically printed or that output is correct.
+        An 'unknown' submission means the outcome is uncertain — check
+        job status before attempting to reprint.
     """
     path = Path(file_path).expanduser().resolve()
     if not path.is_file():
@@ -107,6 +117,13 @@ async def print_document(
                 preset = presets[0]["id"]
 
         pdf_bytes = path.read_bytes()
+        if idempotency_key is None:
+            h = hashlib.sha256()
+            h.update(f"{queue}/{preset}/{copies}/".encode())
+            h.update(pdf_bytes)
+            idempotency_key = h.hexdigest()[:32]
+        headers["Idempotency-Key"] = idempotency_key
+
         r = await client.post(
             f"{_url()}/api/v1/jobs",
             headers=headers,
@@ -122,8 +139,21 @@ async def print_document(
             f"Pages: {job.get('pages')}, Copies: {job.get('copies')}\n"
             f"Submission: {job.get('submission')}\n"
             f"Status: {job.get('status')}\n"
+            f"Idempotency-Key: {idempotency_key}\n"
             f"Use get_job_status('{job.get('id', '')}') to check progress."
         )
+    if r.status_code == 502:
+        try:
+            err = r.json()
+            job_id = err.get("id", "unknown")
+            return (
+                f"WARNING: Submission outcome uncertain (job {job_id}).\n"
+                f"The print system may or may not have received the job.\n"
+                f"Use get_job_status('{job_id}') to check before retrying.\n"
+                f"Idempotency-Key: {idempotency_key} (safe to retry with same key)"
+            )
+        except Exception:
+            pass
     try:
         err = r.json()
         return f"Error ({r.status_code}): {err.get('message', err.get('error', r.text))}"
@@ -141,10 +171,15 @@ async def get_job_status(job_id: str) -> str:
     Returns:
         Current job status. Possible values:
         - queued: waiting in the print queue
-        - processing: currently being printed
-        - completed: CUPS finished processing (not proof of physical print)
-        - canceled / aborted / stopped: job did not complete
+        - processing: currently being sent to the printer
+        - completed: print system finished processing (NOT proof of physical
+          print — the document was handed to the printer, not confirmed printed)
+        - canceled / aborted / stopped: job did not complete (terminal)
         - unknown: status could not be determined
+
+        Terminal states (completed, canceled, aborted): no further polling needed.
+        Non-terminal states (queued, processing, held, unknown): poll again after
+        5-10 seconds.
     """
     async with httpx.AsyncClient(timeout=15) as client:
         r = await client.get(
@@ -152,16 +187,19 @@ async def get_job_status(job_id: str) -> str:
         )
 
     if r.status_code == 404:
-        return f"Job '{job_id}' not found."
+        return f"Job '{job_id}' not found. It may have expired (24h) or the service restarted."
 
     r.raise_for_status()
     job = r.json()
+    status = job.get("status", "unknown")
+    terminal = status in ("completed", "canceled", "aborted")
     return (
         f"Job: {job.get('id')}\n"
         f"Queue: {job.get('queue')}, Preset: {job.get('preset')}\n"
         f"Pages: {job.get('pages')}, Copies: {job.get('copies')}\n"
         f"Submission: {job.get('submission')}\n"
-        f"Status: {job.get('status')}"
+        f"Status: {status}\n"
+        f"{'Terminal state — no further polling needed.' if terminal else 'Non-terminal — poll again in 5-10 seconds.'}"
     )
 
 

@@ -130,6 +130,46 @@ Same key + same payload returns the original receipt. Same key + different paylo
 
 All errors return `{"error": "<code>", "message": "<human-readable>"}`.
 
+## Complete agent workflow example
+
+A typical agent integration: discover printers, submit a document, and poll until done.
+
+```python
+import time, requests
+
+BASE = "http://127.0.0.1:8787"
+TOKEN = "your-api-token"
+HEADERS = {"Authorization": f"Bearer {TOKEN}"}
+
+# 1. Discover printers
+printers = requests.get(f"{BASE}/api/v1/printers", headers=HEADERS).json()
+queue = printers["printers"][0]["id"]
+preset = printers["printers"][0]["presets"][0]["id"]
+
+# 2. Submit a PDF with an idempotency key
+r = requests.post(
+    f"{BASE}/api/v1/jobs",
+    headers={**HEADERS, "Idempotency-Key": "order-10755-label"},
+    files={"file": ("label.pdf", open("label.pdf", "rb"), "application/pdf")},
+    data={"queue": queue, "preset": preset, "copies": "1"},
+)
+job = r.json()
+print(f"Submitted: {job['id']} — submission: {job['submission']}")
+
+# 3. Poll for completion (safe to retry with same idempotency key)
+while True:
+    status = requests.get(
+        f"{BASE}/api/v1/jobs/{job['id']}", headers=HEADERS
+    ).json()
+    if status["status"] in ("completed", "canceled", "aborted"):
+        print(f"Final status: {status['status']}")
+        break
+    time.sleep(5)
+
+# Note: 'completed' means the print system processed the job.
+# It is NOT confirmation that paper was physically printed.
+```
+
 ## Agent integration
 
 AI agents can use this REST API directly with a Bearer token. The MCP server (`printferry-mcp`) exposes `list_printers`, `print_document`, and `get_job_status` tools — see [mcp/README.md](../mcp/README.md) for setup.

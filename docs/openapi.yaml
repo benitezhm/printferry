@@ -3,9 +3,10 @@ info:
   title: PrintFerry
   version: 0.1.0
   description: |
-    PrintFerry is a self-hosted printing gateway that makes CUPS printers
+    PrintFerry is a self-hosted printing gateway that makes printers
     accessible to browsers, REST clients, and AI agents over an authenticated
-    private connection.
+    private connection. It delegates spooling, drivers and device management
+    to your local print system (currently CUPS on Linux/macOS).
 
     ## For agent integrators
 
@@ -23,7 +24,7 @@ info:
 
     ### Important: physical print confirmation
 
-    A `completed` status means the CUPS print scheduler accepted and processed
+    A `completed` status means the print system accepted and processed
     the job. It is **not** confirmation that paper was physically printed,
     that a barcode is scannable, or that the output is correct. Treat
     `completed` as "handed to the printer" rather than "printed successfully."
@@ -45,7 +46,7 @@ paths:
       summary: Liveness check
       description: |
         Returns `ok` when the service is running. Does not check printer
-        availability, CUPS connectivity, or any other dependency. Use
+        availability, print system connectivity, or any other dependency. Use
         `/readyz` for a deeper check.
       security: []
       responses:
@@ -81,7 +82,7 @@ paths:
         paper presets, and service-wide upload limits. Use this to discover
         what you can print on before submitting a job.
 
-        Each printer's `availability` reflects the CUPS scheduler state at
+        Each printer's `availability` reflects the print system's state at
         query time:
         - `accepting` — the queue is enabled and accepting jobs.
         - `stopped` — the queue is paused or disabled.
@@ -105,7 +106,7 @@ paths:
       description: |
         Returns up to 10 most recent jobs submitted through this PrintFerry
         instance (this process lifetime only). Jobs older than 24 hours are
-        excluded. Each job includes its current CUPS status.
+        excluded. Each job includes its current status from the print system.
       responses:
         "200":
           description: Recent job list.
@@ -134,8 +135,8 @@ paths:
         fields.
 
         On success, returns HTTP 202 with the job receipt. The job is queued
-        in CUPS but not necessarily printed yet — poll `GET /api/v1/jobs/{id}`
-        to track progress.
+        but not necessarily printed yet — poll `GET /api/v1/jobs/{id}` to
+        track progress.
 
         ### Idempotency
 
@@ -185,7 +186,7 @@ paths:
                   description: Number of copies. Must not exceed the service's `max_copies` limit.
       responses:
         "202":
-          description: Job accepted by CUPS.
+          description: Job accepted by the print system.
           content:
             application/json:
               schema:
@@ -220,9 +221,9 @@ paths:
           $ref: "#/components/responses/Busy"
         "502":
           description: |
-            Submission outcome is uncertain. CUPS may or may not have received
-            the job. **Do not retry without checking job history first.** The
-            response includes a job `id` when available.
+            Submission outcome is uncertain. The print system may or may not
+            have received the job. **Do not retry without checking job history
+            first.** The response includes a job `id` when available.
           content:
             application/json:
               schema:
@@ -246,14 +247,15 @@ paths:
       summary: Get job status
       description: |
         Returns the current status of a previously submitted job. The status
-        is refreshed from CUPS on each call (with a 12-second deadline).
+        is refreshed from the print system on each call (with a 12-second
+        deadline).
 
         **For agents polling job status:** a reasonable interval is every
         5–10 seconds. Stop polling once the status reaches a terminal state
         (`completed`, `canceled`, or `aborted`).
 
-        Remember: `completed` means CUPS finished processing — it is not
-        proof that the document was physically printed.
+        Remember: `completed` means the print system finished processing — it
+        is not proof that the document was physically printed.
       parameters:
         - name: id
           in: path
@@ -343,7 +345,7 @@ components:
             `100 × 150 mm`, `4 × 6 in`, `A6`, `102.3 × 152 mm`, and `A4`.
         media:
           type: string
-          description: CUPS media keyword for this preset.
+          description: Print system media keyword for this preset (e.g. CUPS media name).
 
     Job:
       type: object
@@ -355,7 +357,7 @@ components:
         job_number:
           type: integer
           nullable: true
-          description: CUPS job number. Null when the submission outcome is uncertain.
+          description: Print system job number. Null when the submission outcome is uncertain.
         created:
           type: integer
           format: int64
@@ -379,9 +381,9 @@ components:
           type: string
           enum: [accepted, unknown]
           description: |
-            Whether CUPS confirmed receipt of the job:
-            - `accepted` — CUPS assigned a job number.
-            - `unknown` — the submission may or may not have reached CUPS.
+            Whether the print system confirmed receipt of the job:
+            - `accepted` — the system assigned a job number.
+            - `unknown` — the submission may or may not have been received.
         status:
           $ref: "#/components/schemas/Status"
 
@@ -389,26 +391,26 @@ components:
       type: string
       enum: [accepting, stopped, unknown]
       description: |
-        Current CUPS scheduler state for a printer queue:
+        Current scheduler state for a printer queue:
         - `accepting` — queue is enabled and accepting new jobs.
         - `stopped` — queue is paused, disabled, or in an error state.
-        - `unknown` — CUPS did not respond or the state is ambiguous.
+        - `unknown` — the scheduler did not respond or the state is ambiguous.
 
     Status:
       type: string
       enum: [queued, held, processing, stopped, canceled, aborted, completed, unknown]
       description: |
-        Current job state from the CUPS scheduler:
+        Current job state from the print scheduler:
         - `queued` — waiting to be printed.
         - `held` — held by the scheduler.
         - `processing` — actively being sent to the printer.
         - `stopped` — processing was interrupted.
         - `canceled` — job was canceled.
         - `aborted` — job failed.
-        - `completed` — CUPS finished processing. **This confirms scheduler
-          completion only, not that paper was physically printed or that
-          output is correct.**
-        - `unknown` — CUPS did not respond or the job was not found.
+        - `completed` — the scheduler finished processing. **This confirms
+          scheduler completion only, not that paper was physically printed
+          or that output is correct.**
+        - `unknown` — the scheduler did not respond or the job was not found.
 
     Error:
       type: object
