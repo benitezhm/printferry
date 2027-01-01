@@ -72,10 +72,14 @@ select{appearance:none;cursor:pointer;padding-right:34px;text-overflow:ellipsis}
 #message:not(:empty){margin-top:16px;padding:12px var(--gap);border-radius:var(--r);background:var(--wash);color:var(--accent)}
 #message.error:not(:empty),.status.error,#availability.error{color:var(--danger);background:var(--surface)}
 #token-box{margin-top:16px;padding:16px var(--pad)}
-#token-box label{margin-bottom:8px}
+#token-box label{margin-bottom:4px}
+.token-section + .token-section{border-top:1px solid var(--border);padding-top:16px;margin-top:16px}
+#token-box .hint{font-size:13px;color:var(--muted);margin:4px 0 10px}
 .token-row{display:flex;align-items:center;gap:10px}
 .token-row code{flex:1;font-size:13px;padding:10px 12px;background:var(--bg);border:1px solid var(--border);border-radius:var(--r);word-break:break-all;user-select:all;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .token-row button{white-space:nowrap}
+.danger-text{color:var(--danger);margin-top:8px}
+.danger-text:hover{opacity:.8;background:transparent}
 section{margin-top:30px}
 #jobs{margin:12px 0;overflow:hidden}
 .empty{flex-direction:column;justify-content:center;padding:30px 10px;text-align:center;gap:4px}

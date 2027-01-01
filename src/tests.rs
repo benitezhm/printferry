@@ -7,7 +7,8 @@ fn setup<A: Adapter + 'static>(a: A) -> (Router, String, String) {
     let mut cfg = Config::parse(include_str!("../config.example.toml")).unwrap();
     cfg.max_mib = 1;
     let (c, p, t) = Credentials::generate();
-    (router(cfg, c, a, true), p, t)
+    let app = make_app(cfg, c, a, true, None);
+    (router(app), p, t)
 }
 fn post(token: &str, key: &str, q: &str, p: &str, c: &str, mime: &str, pdf: &[u8]) -> Request {
     let mut b = String::new();
@@ -272,6 +273,222 @@ async fn inspection_is_private_bounded_and_does_not_submit() {
     .await;
     assert_eq!(response, (200, json!({"paper":"102.3 × 152 mm","pages":2})));
     assert_eq!(call(&r, get("/ui/jobs")).await.1, json!({"jobs":[]}));
+}
+
+async fn session(r: &Router, password: &str) -> (String, String) {
+    let origin = "http://127.0.0.1:8787";
+    let login = Request::post("/ui/login")
+        .header("origin", origin)
+        .header("x-csrf-token", "login")
+        .body(Body::from(password.to_string()))
+        .unwrap();
+    let res = r.clone().oneshot(login).await.unwrap();
+    let cookie = header(res.headers(), "set-cookie")
+        .split(';')
+        .next()
+        .unwrap()
+        .to_string();
+    let home = r
+        .clone()
+        .oneshot(
+            Request::get("/")
+                .header("cookie", &cookie)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let html =
+        String::from_utf8(to_bytes(home.into_body(), 65536).await.unwrap().to_vec()).unwrap();
+    let csrf = html
+        .split_once("data-csrf=\"")
+        .unwrap()
+        .1
+        .split('"')
+        .next()
+        .unwrap()
+        .to_string();
+    (cookie, csrf)
+}
+
+#[tokio::test]
+async fn rotate_via_ui() {
+    let (r, p, old_token) = setup(Demo::default());
+    let origin = "http://127.0.0.1:8787";
+    let (cookie, csrf) = session(&r, &p).await;
+
+    // Get initial token via UI
+    let (status, data) = call(
+        &r,
+        Request::get("/ui/token")
+            .header("cookie", &cookie)
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(data["token"].as_str().unwrap(), old_token);
+
+    // Rotate
+    let (status, data) = call(
+        &r,
+        Request::post("/ui/token/rotate")
+            .header("cookie", &cookie)
+            .header("origin", origin)
+            .header("x-csrf-token", &csrf)
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, 200);
+    let new_token = data["token"].as_str().unwrap().to_string();
+    assert!(data["message"].as_str().is_some());
+    assert_ne!(new_token, old_token);
+
+    // Old token gets 401
+    assert_eq!(
+        call(
+            &r,
+            Request::get("/api/v1/printers")
+                .header("Authorization", format!("Bearer {old_token}"))
+                .body(Body::empty())
+                .unwrap()
+        )
+        .await
+        .0,
+        401
+    );
+
+    // New token works
+    assert_eq!(
+        call(
+            &r,
+            Request::get("/api/v1/printers")
+                .header("Authorization", format!("Bearer {new_token}"))
+                .body(Body::empty())
+                .unwrap()
+        )
+        .await
+        .0,
+        200
+    );
+
+    // Operator password still works
+    let login_res = r
+        .clone()
+        .oneshot(
+            Request::post("/ui/login")
+                .header("origin", origin)
+                .header("x-csrf-token", "login")
+                .body(Body::from(p))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert!(header(login_res.headers(), "set-cookie").contains("pf="));
+}
+
+#[tokio::test]
+async fn rotate_requires_session() {
+    let (r, _, token) = setup(Demo::default());
+    let origin = "http://127.0.0.1:8787";
+
+    // No session cookie at all
+    assert_eq!(
+        call(
+            &r,
+            Request::post("/ui/token/rotate")
+                .header("origin", origin)
+                .header("x-csrf-token", "anything")
+                .body(Body::empty())
+                .unwrap()
+        )
+        .await
+        .0,
+        401
+    );
+
+    // Bearer token only (no session)
+    assert_eq!(
+        call(
+            &r,
+            Request::post("/ui/token/rotate")
+                .header("Authorization", format!("Bearer {token}"))
+                .header("origin", origin)
+                .body(Body::empty())
+                .unwrap()
+        )
+        .await
+        .0,
+        401
+    );
+
+    // Token unchanged
+    assert_eq!(
+        call(
+            &r,
+            Request::get("/api/v1/printers")
+                .header("Authorization", format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap()
+        )
+        .await
+        .0,
+        200
+    );
+}
+
+#[tokio::test]
+async fn rotate_requires_csrf() {
+    let (r, p, token) = setup(Demo::default());
+    let origin = "http://127.0.0.1:8787";
+    let (cookie, _csrf) = session(&r, &p).await;
+
+    // Wrong CSRF token
+    assert_eq!(
+        call(
+            &r,
+            Request::post("/ui/token/rotate")
+                .header("cookie", &cookie)
+                .header("origin", origin)
+                .header("x-csrf-token", "wrong-csrf")
+                .body(Body::empty())
+                .unwrap()
+        )
+        .await
+        .0,
+        403
+    );
+
+    // Wrong origin
+    assert_eq!(
+        call(
+            &r,
+            Request::post("/ui/token/rotate")
+                .header("cookie", &cookie)
+                .header("origin", "https://evil.example.com")
+                .header("x-csrf-token", &_csrf)
+                .body(Body::empty())
+                .unwrap()
+        )
+        .await
+        .0,
+        403
+    );
+
+    // Token unchanged
+    assert_eq!(
+        call(
+            &r,
+            Request::get("/api/v1/printers")
+                .header("Authorization", format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap()
+        )
+        .await
+        .0,
+        200
+    );
 }
 
 #[test]

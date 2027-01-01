@@ -76,6 +76,17 @@ function start() {
     try { await request('logout', ''); location.reload(); }
     catch (e) { message(e.message, true); }
   };
+  function copy(text, btn) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.cssText = 'position:fixed;opacity:0';
+    document.body.append(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    btn.textContent = 'Copied';
+    setTimeout(() => btn.textContent = 'Copy', 2000);
+  }
   const tokenBox = byId('token-box');
   byId('show-token').onclick = async () => {
     if (!tokenBox.hidden) { tokenBox.hidden = true; return; }
@@ -88,15 +99,18 @@ function start() {
   byId('copy-token').onclick = () => {
     const text = byId('token-value').textContent;
     if (!text || text === 'Loading…') return;
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.cssText = 'position:fixed;opacity:0';
-    document.body.append(ta);
-    ta.select();
-    document.execCommand('copy');
-    ta.remove();
-    byId('copy-token').textContent = 'Copied';
-    setTimeout(() => byId('copy-token').textContent = 'Copy', 2000);
+    copy(text, byId('copy-token'));
+  };
+  byId('copy-setup').onclick = () => {
+    copy(byId('setup-cmd').textContent, byId('copy-setup'));
+  };
+  byId('rotate-token').onclick = async () => {
+    if (!confirm('All connected agents will stop working until you give them the new token. This can\'t be undone. Continue?')) return;
+    try {
+      const data = await request('token/rotate', '');
+      byId('token-value').textContent = data.token;
+      message(data.message);
+    } catch (e) { message(e.message, true); }
   };
   function destination(keep) {
     const p = selected(), previous = preset.value;

@@ -3,8 +3,11 @@ use axum::http::HeaderMap;
 use sha2::{Digest, Sha256};
 use std::{
     collections::HashMap,
-    fs::File,
-    io::Read,
+    fs::{self, File},
+    io::{Read, Write},
+    os::unix::fs::OpenOptionsExt,
+    path::Path,
+    sync::RwLock,
     time::{Duration, Instant},
 };
 use subtle::ConstantTimeEq;
@@ -20,12 +23,29 @@ pub fn random() -> String {
 pub fn hash(s: &str) -> String {
     format!("{:x}", Sha256::digest(s.as_bytes()))
 }
+
 #[derive(serde::Deserialize, serde::Serialize)]
-pub struct Credentials {
+pub struct CredentialStore {
     password: String,
     token: String,
 }
+impl CredentialStore {
+    pub fn token(&self) -> &str {
+        &self.token
+    }
+}
+
+pub struct Credentials {
+    password: String,
+    token: RwLock<String>,
+}
 impl Credentials {
+    pub fn from_store(store: CredentialStore) -> Self {
+        Self {
+            password: store.password,
+            token: RwLock::new(store.token),
+        }
+    }
     pub fn generate() -> (Self, String, String) {
         let password = random()[..24].to_owned();
         let token = random();
@@ -37,14 +57,23 @@ impl Credentials {
         (
             Self {
                 password: encoded,
-                token: token.clone(),
+                token: RwLock::new(token.clone()),
             },
             password,
             token,
         )
     }
-    pub fn token(&self) -> &str {
-        &self.token
+    pub fn to_store(&self) -> CredentialStore {
+        CredentialStore {
+            password: self.password.clone(),
+            token: self.token.read().unwrap().clone(),
+        }
+    }
+    pub fn token(&self) -> String {
+        self.token.read().unwrap().clone()
+    }
+    pub fn replace_token(&self, new: String) {
+        *self.token.write().unwrap() = new;
     }
     pub fn check(&self, input: &str) -> bool {
         PasswordHash::new(&self.password).is_ok_and(|ph| {
@@ -55,15 +84,64 @@ impl Credentials {
         })
     }
     pub fn bearer(&self, h: &HeaderMap) -> bool {
+        let token = self.token.read().unwrap();
         header(h, "authorization")
             .strip_prefix("Bearer ")
             .is_some_and(|s| {
                 s.len() == 64
-                    && (bool::from(s.as_bytes().ct_eq(self.token.as_bytes()))
-                        || bool::from(hash(s).as_bytes().ct_eq(self.token.as_bytes())))
+                    && (bool::from(s.as_bytes().ct_eq(token.as_bytes()))
+                        || bool::from(hash(s).as_bytes().ct_eq(token.as_bytes())))
             })
     }
 }
+
+pub fn load_store(path: &str) -> Result<CredentialStore, &'static str> {
+    toml::from_str(&fs::read_to_string(path).map_err(|_| "Cannot read hash file")?)
+        .map_err(|_| "Invalid hash file")
+}
+
+pub fn rotate_token_file(cred_path: &Path) -> Result<String, String> {
+    use std::os::unix::io::AsRawFd;
+
+    let lock = File::open(cred_path).map_err(|e| format!("Cannot open credentials file: {e}"))?;
+    if unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX) } != 0 {
+        return Err("Cannot acquire file lock".into());
+    }
+
+    let content =
+        fs::read_to_string(cred_path).map_err(|e| format!("Cannot read credentials file: {e}"))?;
+    let mut store: CredentialStore =
+        toml::from_str(&content).map_err(|e| format!("Invalid credentials file: {e}"))?;
+
+    let new_token = random();
+    store.token = new_token.clone();
+
+    let dir = cred_path
+        .parent()
+        .ok_or_else(|| "No parent directory".to_string())?;
+    let tmp_path = dir.join(".credentials.tmp");
+    let serialized =
+        toml::to_string(&store).map_err(|e| format!("Cannot serialize credentials: {e}"))?;
+
+    let mut tmp = fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(&tmp_path)
+        .map_err(|e| format!("Cannot create temp file: {e}"))?;
+    tmp.write_all(serialized.as_bytes())
+        .map_err(|e| format!("Cannot write temp file: {e}"))?;
+    tmp.sync_all()
+        .map_err(|e| format!("Cannot sync temp file: {e}"))?;
+    drop(tmp);
+
+    fs::rename(&tmp_path, cred_path)
+        .map_err(|e| format!("Cannot replace credentials file: {e}"))?;
+
+    Ok(new_token)
+}
+
 pub fn header<'a>(h: &'a HeaderMap, name: &str) -> &'a str {
     h.get(name)
         .and_then(|v| v.to_str().ok())
