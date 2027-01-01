@@ -4,8 +4,17 @@
 <button id="logout" class="text"><svg><use href="#exit"/></svg>Sign out</button>
 </div></div>
 <div id="token-box" class="card" hidden>
-<label>API token for agents and scripts</label>
+<div class="token-section">
+<label>Connect an agent</label>
+<p class="hint">Run this in your terminal, not through an agent.</p>
+<div class="token-row"><code id="setup-cmd">printferry-mcp setup @url</code><button id="copy-setup" class="text">Copy</button></div>
+</div>
+<div class="token-section">
+<label>API token</label>
+<p class="hint">Paste this only into the setup prompt in your terminal, never into a chat.</p>
 <div class="token-row"><code id="token-value">Loading…</code><button id="copy-token" class="text">Copy</button></div>
+<button id="rotate-token" class="text danger-text">Replace token</button>
+</div>
 </div>
 <p class="demo">Simulated printers only. No documents will be printed.</p>
 <p class="real">Send a PDF to a local CUPS queue.</p>

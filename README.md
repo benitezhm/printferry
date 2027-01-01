@@ -68,6 +68,12 @@ Retrieve your API token later with:
 ./printferry show-token credentials.toml
 ```
 
+Replace an exposed token without restarting:
+
+```sh
+./printferry rotate-token credentials.toml
+```
+
 Use `--bind ADDRESS` to listen on a LAN or VPN IP instead of loopback.
 
 ## Agent integration

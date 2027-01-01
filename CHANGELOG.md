@@ -14,6 +14,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - MCP: actionable error messages for missing config, auth failures, and connection errors (token file missing/empty names the path, auth failure notes the token may have been replaced).
 - MCP: auto-select first accepting printer and preset when not specified.
 - MCP: automatic idempotency key derived from file content when not provided.
+- `rotate-token` CLI command — replace an exposed API token without restarting the server.
+- Web UI "Replace token" button next to the API token.
+- Web UI "Connect an agent" box with pre-filled setup command (no token in the command).
+- Running server detects credential file changes within 5 seconds — no restart needed after `rotate-token`.
+
+### Changed
+
+- Credentials stored in `/var/lib/printferry/` (systemd `StateDirectory`) instead of `/etc/printferry/` for token rotation support. Config remains read-only in `/etc`.
+- Token is now runtime-replaceable via `RwLock` instead of immutable `Arc`.
 
 ## [0.1.6] - 2027-01-01
 

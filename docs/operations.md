@@ -6,7 +6,7 @@ Run on a maintained Linux system. Install CUPS separately and keep the scheduler
 
 ```sh
 ls /usr/bin/{lp,lpstat,ipptool,pdfinfo,prlimit}
-lpstat -h localhost:631 -p -a
+lpstat -p -a
 ```
 
 Use a dedicated non-root service account without printer administration, sudo or USB privileges. Configure queues outside PrintFerry. Require the local scheduler to accept that account on localhost port 631. Check exact case-sensitive names and available stock via lpoptions. Print a synthetic calibration sheet directly from the service account before using that queue. Verify margins, scaling at actual size, orientation, barcode quiet zones and scans on every stock. No drivers ship here.
@@ -35,7 +35,23 @@ Store both generated values in a password manager. The 0600 file contains an Arg
 target/release/printferry show-token secrets/credentials.toml
 ```
 
-For rotation generate a new file, replace the installed credentials and restart. This invalidates browser sessions and clears the in-memory job ledger. Never use a real API token for demo testing.
+To replace an exposed or compromised token without restarting:
+
+```sh
+printferry rotate-token credentials.toml
+```
+
+This requires an interactive terminal and asks for confirmation. The running server detects the change within a few seconds. Then run `printferry-mcp setup` again on each computer.
+
+You can also click "Replace token" in the web UI next to the API token.
+
+If you are running as a systemd service, run the command as the service user:
+
+```sh
+sudo -u printferry printferry rotate-token /var/lib/printferry/credentials.toml
+```
+
+Never use a real API token for demo testing.
 
 Edit config.local.toml before running. Set origin to the exact browser origin without a trailing slash. Local HTTP requires http://127.0.0.1 and the configured port. Use the example's TOML shape. Define 1–8 printers with unique id matching CUPS and a readable name. Each has 1–8 presets with unique id, paper exactly as in the example and one verified CUPS media keyword. Remove untested entries. IDs and media begin with an ASCII letter or digit and permit letters, digits, dot, underscore and hyphen. The adapter requests one-sided printing and no scaling. CUPS drivers may ignore these requests. A4, A6, 102.3 × 152 mm (290 × 431 pt), 100 × 150 mm and 4 × 6 in are distinct portrait sizes. Maxima are 16 MiB per file, 50 pages and 50 copies. Defaults are 10 MiB, 25 pages and 10 copies.
 
@@ -68,7 +84,16 @@ Lingering starts the user's enabled services without an interactive login. Stop 
 
 ## Private deployment checklist
 
-After approval, install the chosen binary as root-owned /usr/local/bin/printferry (0755). Create a system user and group named printferry with no login shell. Install the config and credentials as /etc/printferry/config.toml and /etc/printferry/credentials.toml with owner root, group printferry, directory 0750 and files 0640. Review [the service](../deploy/printferry.service) on the target distribution, including address restrictions, PrivateDevices, memory cap and access to CUPS. Install it under /etc/systemd/system, reload systemd, then enable and start printferry.service. Verify restart after failure and reboot before a pilot.
+After approval, install the chosen binary as root-owned /usr/local/bin/printferry (0755). Create a system user and group named printferry with no login shell. Install the config as /etc/printferry/config.toml with owner root, group printferry, directory 0750 and file 0640. The credentials file lives in `/var/lib/printferry/credentials.toml` (the systemd `StateDirectory`), owned by the printferry user with mode 0600, so that `rotate-token` and the web UI can write to it without loosening `ProtectSystem=strict`. Review [the service](../deploy/printferry.service) on the target distribution, including address restrictions, PrivateDevices, memory cap and access to CUPS. Install it under /etc/systemd/system, reload systemd, then enable and start printferry.service. Verify restart after failure and reboot before a pilot.
+
+For existing installs, move credentials to the state directory:
+
+```sh
+sudo mkdir -p /var/lib/printferry
+sudo mv /etc/printferry/credentials.toml /var/lib/printferry/
+sudo chown printferry:printferry /var/lib/printferry/credentials.toml
+sudo chmod 600 /var/lib/printferry/credentials.toml
+```
 
 Use a same-host private HTTPS reverse proxy with a trusted certificate. Configure origin to match its external HTTPS origin including any nonstandard port. Forward the original path and Origin to loopback, preserve Authorization and cookies, disable caching, request-body logging and disk buffering, and cap bodies at the selected file limit plus 16 KiB multipart overhead. Set connection and request deadlines and restrict allowed hosts. Do not expose port 631 or 8787 externally. Only allow approved devices to reach the private HTTPS port. For example, a NetBird policy can allow an operator group to reach the gateway on TCP 443. Remove broad peer access and test denial from outside the group. No VPN software is required by the app. Do not use plain HTTP off host.
 
