@@ -76,6 +76,23 @@ function start() {
     try { await request('logout', ''); location.reload(); }
     catch (e) { message(e.message, true); }
   };
+  const tokenBox = byId('token-box');
+  byId('show-token').onclick = async () => {
+    if (!tokenBox.hidden) { tokenBox.hidden = true; return; }
+    tokenBox.hidden = false;
+    try {
+      const data = await request('token');
+      byId('token-value').textContent = data.token;
+    } catch (e) { byId('token-value').textContent = 'Unable to load token.'; }
+  };
+  byId('copy-token').onclick = () => {
+    const text = byId('token-value').textContent;
+    if (text && text !== 'Loading…') {
+      navigator.clipboard.writeText(text);
+      byId('copy-token').textContent = 'Copied';
+      setTimeout(() => byId('copy-token').textContent = 'Copy', 2000);
+    }
+  };
   function destination(keep) {
     const p = selected(), previous = preset.value;
     const options = (p?.presets || []).filter(s => !detected || !detected.paper || s.paper === detected.paper);
