@@ -1,6 +1,7 @@
 use super::*;
 use axum::body::{Body, to_bytes};
 use printferry::config::Preset;
+use std::os::unix::fs::PermissionsExt;
 use tower::ServiceExt;
 
 fn setup<A: Adapter + 'static>(a: A) -> (Router, String, String) {
@@ -489,6 +490,59 @@ async fn rotate_requires_csrf() {
         .0,
         200
     );
+}
+
+#[test]
+fn rotate_token_file_roundtrip() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("credentials.toml");
+    let (cred, _p, old_token) = Credentials::generate();
+    fs::write(&path, toml::to_string(&cred.to_store()).unwrap()).unwrap();
+
+    let new_token = rotate_token_file(&path).unwrap();
+    assert_ne!(new_token, old_token);
+    assert_eq!(new_token.len(), 64);
+
+    let reloaded = load_store(path.to_str().unwrap()).unwrap();
+    assert_eq!(reloaded.token(), new_token);
+}
+
+#[test]
+fn rotate_token_file_preserves_old_on_missing_dir() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("credentials.toml");
+    let (cred, _p, old_token) = Credentials::generate();
+    fs::write(&path, toml::to_string(&cred.to_store()).unwrap()).unwrap();
+
+    // Make directory read-only so temp file creation fails
+    fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o555)).unwrap();
+    let result = rotate_token_file(&path);
+    // Restore permissions for cleanup
+    fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o755)).unwrap();
+
+    assert!(result.is_err());
+    let reloaded = load_store(path.to_str().unwrap()).unwrap();
+    assert_eq!(reloaded.token(), old_token);
+}
+
+#[tokio::test]
+async fn live_reload_updates_token() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("credentials.toml");
+    let (cred, _p, old_token) = Credentials::generate();
+    fs::write(&path, toml::to_string(&cred.to_store()).unwrap()).unwrap();
+
+    let auth = Arc::new(Credentials::from_store(
+        load_store(path.to_str().unwrap()).unwrap(),
+    ));
+    assert_eq!(auth.token(), old_token);
+
+    let new_token = rotate_token_file(&path).unwrap();
+
+    // Simulate what watch_credentials does
+    let reloaded = load_store(path.to_str().unwrap()).unwrap();
+    auth.replace_token(reloaded.token().to_owned());
+    assert_eq!(auth.token(), new_token);
 }
 
 #[test]

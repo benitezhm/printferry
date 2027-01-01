@@ -179,8 +179,17 @@ async fn token<A: Adapter>(State(s): State<Shared<A>>) -> Json<Value> {
 }
 async fn rotate<A: Adapter>(State(s): State<Shared<A>>) -> Result<Json<Value>, Error> {
     let new_token = if let Some(path) = &s.cred_path {
-        rotate_token_file(path)
-            .map_err(|msg| error(Code::INTERNAL_SERVER_ERROR, "rotation_failed", &msg))?
+        rotate_token_file(path).map_err(|msg| {
+            let hint = if msg.contains("Permission denied") || msg.contains("permission denied") {
+                format!(
+                    "{msg}. If using systemd, move credentials to the StateDirectory — \
+                     see docs/operations.md § Private deployment checklist."
+                )
+            } else {
+                msg
+            };
+            error(Code::INTERNAL_SERVER_ERROR, "rotation_failed", &hint)
+        })?
     } else {
         random()
     };
@@ -190,7 +199,7 @@ async fn rotate<A: Adapter>(State(s): State<Shared<A>>) -> Result<Json<Value>, E
     let message = if s.cred_path.is_none() {
         "Token replaced in memory only (demo mode). It will reset on restart."
     } else {
-        "Token replaced. Run setup again on each computer that uses PrintFerry."
+        "Token replaced. Run setup again on each computer: uvx --from \"git+https://github.com/benitezhm/printferry@main#subdirectory=mcp\" printferry-mcp setup <url>"
     };
 
     Ok(Json(json!({
@@ -363,7 +372,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             let new_token = rotate_token_file(&cred_path)?;
             println!("{new_token}");
-            eprintln!("Token replaced. Run 'printferry-mcp setup' again on each computer.");
+            eprintln!("Token replaced. Run setup again on each computer:");
+            eprintln!(
+                "  uvx --from \"git+https://github.com/benitezhm/printferry@main#subdirectory=mcp\" printferry-mcp setup <url>"
+            );
             return Ok(());
         }
         [cmd, path] if cmd == "init" => {

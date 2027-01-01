@@ -41,7 +41,12 @@ To replace an exposed or compromised token without restarting:
 printferry rotate-token credentials.toml
 ```
 
-This requires an interactive terminal and asks for confirmation. The running server detects the change within a few seconds. Then run `printferry-mcp setup` again on each computer.
+This requires an interactive terminal and asks for confirmation. The running server detects the change within a few seconds. Then run setup again on each computer:
+
+```sh
+uvx --from "git+https://github.com/benitezhm/printferry@main#subdirectory=mcp" \
+  printferry-mcp setup <url>
+```
 
 You can also click "Replace token" in the web UI next to the API token.
 
@@ -86,13 +91,16 @@ Lingering starts the user's enabled services without an interactive login. Stop 
 
 After approval, install the chosen binary as root-owned /usr/local/bin/printferry (0755). Create a system user and group named printferry with no login shell. Install the config as /etc/printferry/config.toml with owner root, group printferry, directory 0750 and file 0640. The credentials file lives in `/var/lib/printferry/credentials.toml` (the systemd `StateDirectory`), owned by the printferry user with mode 0600, so that `rotate-token` and the web UI can write to it without loosening `ProtectSystem=strict`. Review [the service](../deploy/printferry.service) on the target distribution, including address restrictions, PrivateDevices, memory cap and access to CUPS. Install it under /etc/systemd/system, reload systemd, then enable and start printferry.service. Verify restart after failure and reboot before a pilot.
 
-For existing installs, move credentials to the state directory:
+For existing installs, move credentials to the state directory and install the updated service file:
 
 ```sh
 sudo mkdir -p /var/lib/printferry
 sudo mv /etc/printferry/credentials.toml /var/lib/printferry/
 sudo chown printferry:printferry /var/lib/printferry/credentials.toml
 sudo chmod 600 /var/lib/printferry/credentials.toml
+sudo cp deploy/printferry.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl restart printferry.service
 ```
 
 Use a same-host private HTTPS reverse proxy with a trusted certificate. Configure origin to match its external HTTPS origin including any nonstandard port. Forward the original path and Origin to loopback, preserve Authorization and cookies, disable caching, request-body logging and disk buffering, and cap bodies at the selected file limit plus 16 KiB multipart overhead. Set connection and request deadlines and restrict allowed hosts. Do not expose port 631 or 8787 externally. Only allow approved devices to reach the private HTTPS port. For example, a NetBird policy can allow an operator group to reach the gateway on TCP 443. Remove broad peer access and test denial from outside the group. No VPN software is required by the app. Do not use plain HTTP off host.

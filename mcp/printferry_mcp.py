@@ -2,10 +2,12 @@
 
 import getpass
 import hashlib
+import logging
 import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import httpx
@@ -72,7 +74,7 @@ def _check_config() -> str | None:
     if not _url():
         return (
             "Configuration error: PRINTFERRY_URL is not set. "
-            "Run 'printferry-mcp setup <url>' in your own terminal (not here) "
+            f"Run '{UVX_SETUP} <url>' in your own terminal (not here) "
             "to configure the connection. "
             "See https://github.com/benitezhm/printferry/tree/main/mcp for details."
         )
@@ -83,17 +85,17 @@ def _check_config() -> str | None:
             if not tf.exists():
                 return (
                     f"Configuration error: token file not found at {tf}. "
-                    f"Run 'printferry-mcp setup {_url()}' in your own terminal "
+                    f"Run '{UVX_SETUP} {_url()}' in your own terminal "
                     f"to reconfigure."
                 )
             return (
                 f"Configuration error: token file at {tf} is empty or unreadable. "
-                f"Run 'printferry-mcp setup {_url()}' in your own terminal "
+                f"Run '{UVX_SETUP} {_url()}' in your own terminal "
                 f"to reconfigure."
             )
         return (
             "Configuration error: no API token configured. "
-            "Run 'printferry-mcp setup <url>' in your own terminal (not here) "
+            f"Run '{UVX_SETUP} <url>' in your own terminal (not here) "
             "to configure the connection."
         )
     return None
@@ -108,7 +110,7 @@ async def _handle_auth_error(r: httpx.Response) -> str | None:
         return (
             f"Authentication failed ({r.status_code}): the API token was rejected by "
             f"{_url()}. The token may have been replaced. "
-            f"Run 'printferry-mcp setup {_url()}' in your own terminal to reconfigure."
+            f"Run '{UVX_SETUP} {_url()}' in your own terminal to reconfigure."
         )
     return None
 
@@ -125,11 +127,25 @@ async def _handle_connection_error(e: Exception) -> str:
 def _save_token(token: str) -> None:
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     os.chmod(CONFIG_DIR, 0o700)
-    fd = os.open(str(TOKEN_PATH), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as f:
-        f.write(token)
-        f.flush()
-        os.fsync(f.fileno())
+    fd, tmp = tempfile.mkstemp(dir=str(CONFIG_DIR), prefix=".token.")
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(token)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, 0o600)
+        os.rename(tmp, str(TOKEN_PATH))
+    except BaseException:
+        os.unlink(tmp)
+        raise
+
+
+UVX_LAUNCH = [
+    "uvx", "--from",
+    "git+https://github.com/benitezhm/printferry@main#subdirectory=mcp",
+    "printferry-mcp",
+]
+UVX_SETUP = " ".join(UVX_LAUNCH) + " setup"
 
 
 def _register_claude(url: str) -> bool:
@@ -137,20 +153,19 @@ def _register_claude(url: str) -> bool:
     if not claude:
         return False
 
-    mcp_cmd = shutil.which("printferry-mcp")
-    if mcp_cmd:
-        launch = ["printferry-mcp"]
-    else:
-        launch = [
-            "uvx", "--from",
-            "git+https://github.com/benitezhm/printferry#subdirectory=mcp",
-            "printferry-mcp",
-        ]
-
-    subprocess.run(
-        [claude, "mcp", "remove", "printferry", "-s", "user"],
+    check = subprocess.run(
+        [claude, "mcp", "get", "printferry", "-s", "user"],
         capture_output=True,
     )
+    if check.returncode == 0:
+        answer = input("\nClaude Code already has a 'printferry' MCP entry. Replace? [y/N] ")
+        if answer.strip().lower() != "y":
+            print("Skipped Claude Code registration.", file=sys.stderr)
+            return False
+        subprocess.run(
+            [claude, "mcp", "remove", "printferry", "-s", "user"],
+            capture_output=True,
+        )
 
     result = subprocess.run(
         [
@@ -158,11 +173,14 @@ def _register_claude(url: str) -> bool:
             "-e", f"PRINTFERRY_URL={url}",
             "-e", f"PRINTFERRY_TOKEN_FILE={TOKEN_PATH.resolve()}",
             "--",
-            *launch,
+            *UVX_LAUNCH,
         ],
         capture_output=True,
         text=True,
     )
+    if result.returncode != 0:
+        msg = result.stderr.strip() or result.stdout.strip() or "unknown error"
+        print(f"Claude Code registration failed: {msg}", file=sys.stderr)
     return result.returncode == 0
 
 
@@ -189,6 +207,9 @@ def _validate_connection(url: str, token: str) -> dict | str:
 
 
 def setup(args: list[str]) -> None:
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
+
     if not args:
         print("Usage: printferry-mcp setup <url>", file=sys.stderr)
         print("Example: printferry-mcp setup http://192.168.1.50:8787", file=sys.stderr)
@@ -254,10 +275,11 @@ def setup(args: list[str]) -> None:
             print("\nClaude Code not found. To register manually:")
         else:
             print("\nTo register with a different scope:")
+        uvx_cmd = " ".join(UVX_LAUNCH)
         print(f"  claude mcp add printferry -s user \\")
         print(f"    -e PRINTFERRY_URL={url} \\")
         print(f"    -e PRINTFERRY_TOKEN_FILE={TOKEN_PATH.resolve()} \\")
-        print(f"    -- printferry-mcp")
+        print(f"    -- {uvx_cmd}")
 
 
 @mcp.tool()
