@@ -34,7 +34,7 @@ Work in small, testable milestones. Commit each independently, with clear accept
 
 - [x] Add systemd example with non-root service account, restart and reviewed hardening options.
 - [x] Verify Linux release builds and local credential persistence and session invalidation on process restart.
-- [ ] Run the prepared CI workflow on GitHub: cargo fmt --check, cargo clippy --all-targets -- -D warnings, cargo test, dependency audit/license review, Linux build for x86_64 and aarch64.
+- [x] Run the prepared CI workflow on GitHub: cargo fmt --check, cargo clippy --all-targets -- -D warnings, cargo test, Python MCP tests, dependency audit/license review, Linux build for x86_64 and aarch64.
 - [x] Document configuration and private HTTPS/VPN setup, operational limits, CUPS spool hygiene, troubleshooting, and supported-device evidence.
 - [ ] Test restart and outage recovery, mobile test over 4G, and warehouse connection.
 - [ ] Record realistic memory and network usage on Pi Zero 2 W.
@@ -42,7 +42,7 @@ Work in small, testable milestones. Commit each independently, with clear accept
 
 ## Software verification
 
-Fedora x86_64 passed formatting, strict Clippy, fourteen Rust tests, a separate isolated cupsd null-queue test (including missing and disabled queues), release restart checks and the Chromium workflow. The sample unit passed systemd-analyze verify with the local executable path. The dependency license metadata was reviewed locally (all permissive: MIT, Apache-2.0, BSD-3-Clause). Hosted CI remains pending. See [operations](operations.md) for limits and acceptance gaps.
+Fedora x86_64 passed formatting, strict Clippy, fifteen Rust tests, five Python MCP tests, a separate isolated cupsd null-queue test (including missing and disabled queues), release restart checks and the Chromium workflow. The sample unit passed systemd-analyze verify with the local executable path. The dependency license metadata was reviewed locally (all permissive: MIT, Apache-2.0, BSD-3-Clause). GitHub Actions CI runs on every push and pull request. See [operations](operations.md) for limits and acceptance gaps.
 
 ## M4 — Agent-ready API
 

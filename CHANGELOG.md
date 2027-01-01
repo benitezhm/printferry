@@ -18,11 +18,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Web UI "Replace token" button next to the API token.
 - Web UI "Connect an agent" box with pre-filled setup command (no token in the command).
 - Running server detects credential file changes within 5 seconds — no restart needed after `rotate-token`.
+- CI: MCP Python tests (`mcp/test_setup.py`) run in the GitHub Actions workflow.
 
 ### Changed
 
 - Credentials stored in `/var/lib/printferry/` (systemd `StateDirectory`) instead of `/etc/printferry/` for token rotation support. Config remains read-only in `/etc`.
 - Token is now runtime-replaceable via `RwLock` instead of immutable `Arc`.
+- MCP: `_register_claude` always registers the full `uvx --from ...` command instead of a local binary path that may not persist after `uvx` exits.
+- MCP: `_register_claude` tries `add` first, detects existing entries, and asks before replacing — no more silent overwrites.
+- MCP: `_save_token` writes via a temporary file and atomic rename, ensuring 0600 permissions even when replacing an existing file.
+- MCP: `httpx` INFO log lines suppressed during `setup`.
+- All user-facing messages (error messages, web UI, CLI, README) use the full `uvx --from ...` command form.
+- Token rotation errors check `io::ErrorKind` (`PermissionDenied`, `ReadOnlyFilesystem`) instead of matching error message text, with a migration hint for systemd `ProtectSystem=strict`.
+- Migration steps in `docs/operations.md` now include installing the new service file, `systemctl daemon-reload`, and restart.
 
 ## [0.1.6] - 2027-01-01
 
@@ -98,6 +106,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - No shell interpolation, no arbitrary CUPS options, no default credentials.
 - Refuses to run as root.
 
+[0.1.7]: https://github.com/benitezhm/printferry/releases/tag/v0.1.7
 [0.1.6]: https://github.com/benitezhm/printferry/releases/tag/v0.1.6
 [0.1.5]: https://github.com/benitezhm/printferry/releases/tag/v0.1.5
 [0.1.4]: https://github.com/benitezhm/printferry/releases/tag/v0.1.4
