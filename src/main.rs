@@ -169,6 +169,9 @@ async fn logout<A: Adapter>(State(s): State<Shared<A>>, h: HeaderMap) -> Respons
     s.access.lock().unwrap().sessions.remove(cookie(&h));
     set_cookie(&s.cfg, "")
 }
+async fn token<A: Adapter>(State(s): State<Shared<A>>) -> Json<Value> {
+    Json(json!({"token": s.auth.token()}))
+}
 async fn home<A: Adapter>(State(s): State<Shared<A>>, h: HeaderMap) -> Html<String> {
     let csrf = s.access.lock().unwrap().csrf(&h);
     Html(
@@ -239,6 +242,7 @@ fn router<A: Adapter + 'static>(cfg: Config, auth: Credentials, adapter: A, demo
             post(login::<A>).layer(DefaultBodyLimit::max(256)),
         )
         .route("/ui/logout", post(logout::<A>))
+        .route("/ui/token", get(token::<A>))
         .nest("/api/v1", routes.clone())
         .route("/ui/inspect", post(jobs::inspect::<A>))
         .nest("/ui", routes)
