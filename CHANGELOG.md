@@ -8,9 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- MCP: `printferry-mcp setup <url>` — one-command setup that prompts for the token securely, verifies the connection, saves the token file, and registers with Claude Code. Refuses to run outside an interactive terminal.
 - MCP: `PRINTFERRY_TOKEN_FILE` support — read token from a file instead of passing it directly, keeping it out of chat transcripts.
-- MCP: one-command install without cloning the repo (`uv tool install "printferry-mcp @ git+https://github.com/benitezhm/printferry#subdirectory=mcp"`).
-- MCP: actionable error messages for missing config, auth failures, and connection errors.
+- MCP: agent safety instructions — MCP server instructs agents never to ask for or handle the token, and error messages point to `setup` instead of suggesting commands with tokens.
+- MCP: actionable error messages for missing config, auth failures, and connection errors (token file missing/empty names the path, auth failure notes the token may have been replaced).
 - MCP: auto-select first accepting printer and preset when not specified.
 - MCP: automatic idempotency key derived from file content when not provided.
 

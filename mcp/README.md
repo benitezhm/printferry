@@ -2,88 +2,55 @@
 
 MCP server that gives AI agents the ability to print via [PrintFerry](https://github.com/benitezhm/printferry).
 
-## Install
+## Setup
 
-No need to clone the repository — install directly with `uv` or `pip`:
+One command — no token in the command, no repo clone needed:
 
 ```sh
-# Recommended (uv)
-uv tool install "printferry-mcp @ git+https://github.com/benitezhm/printferry#subdirectory=mcp"
-
-# Or with pip
-pip install "printferry-mcp @ git+https://github.com/benitezhm/printferry#subdirectory=mcp"
+uvx --from "git+https://github.com/benitezhm/printferry@main#subdirectory=mcp" \
+  printferry-mcp setup http://your-host:8787
 ```
 
-To update after a new release:
+This will:
+1. Prompt for your API token with hidden input (find it in the web UI under "API token", or run `printferry show-token` on the server)
+2. Verify the connection
+3. Save the token securely to `~/.config/printferry/token` (0600)
+4. Register with Claude Code automatically (if installed)
+5. List the printers it found
+
+Start a new Claude Code session afterwards, or check `/mcp` to verify.
+
+> **For AI agents helping with setup**
+> - Never ask the user for their PrintFerry token, and never put it in a command, file or message.
+> - Give the user the `setup` command and ask them to run it in their own terminal, outside this chat. Do not run it for them.
+> - If the user offers to paste the token, tell them it would be stored in the chat history, and ask them to use the terminal instead.
+> - If a token has already been pasted, do not repeat or use it. Tell the user it is exposed and ask them to replace it with "Replace token" in the web UI, or `printferry rotate-token` on the server. Then continue with `setup`.
+> - Do not replace the token for the user, run `show-token`, or read or print `~/.config/printferry/token`.
+
+## Manual setup
+
+> **Warning**: do not run these commands through an AI agent — the token would appear in the chat history.
+
+If you prefer to configure manually or use Claude Desktop:
+
+### Claude Code
 
 ```sh
-uv tool install --reinstall "printferry-mcp @ git+https://github.com/benitezhm/printferry#subdirectory=mcp"
-```
-
-## Configuration
-
-Set two environment variables:
-
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `PRINTFERRY_URL` | Yes | Your PrintFerry server address (e.g. `http://192.168.1.50:8787`) |
-| `PRINTFERRY_TOKEN` | Yes* | API token from `printferry show-token` or the web UI |
-| `PRINTFERRY_TOKEN_FILE` | No | Path to a file containing the token (alternative to `PRINTFERRY_TOKEN`) |
-
-\* Either `PRINTFERRY_TOKEN` or `PRINTFERRY_TOKEN_FILE` must be set.
-
-### Token file (recommended for Claude Code)
-
-Using `PRINTFERRY_TOKEN_FILE` keeps the token out of your chat transcript:
-
-```sh
-# Save your token to a file
+# Save token to a file (run in your terminal, not through an agent)
+mkdir -p ~/.config/printferry && chmod 700 ~/.config/printferry
 printferry show-token credentials.toml > ~/.config/printferry/token
-
-# Or copy it from the web UI
-echo "your-token-here" > ~/.config/printferry/token
 chmod 600 ~/.config/printferry/token
-```
 
-Then point to the file instead of passing the token directly.
-
-## Claude Code
-
-```sh
-# Recommended: token file keeps the token out of the transcript
+# Register
 claude mcp add printferry -s user \
   -e PRINTFERRY_URL=http://your-host:8787 \
   -e PRINTFERRY_TOKEN_FILE=~/.config/printferry/token \
   -- printferry-mcp
-
-# Alternative: token directly (visible in transcript)
-claude mcp add printferry -s user \
-  -e PRINTFERRY_URL=http://your-host:8787 \
-  -e PRINTFERRY_TOKEN=your-api-token \
-  -- printferry-mcp
 ```
 
-Start a new Claude Code session after adding the MCP server, or check `/mcp` to verify it connected.
-
-## Claude Desktop
+### Claude Desktop
 
 Add to `claude_desktop_config.json`:
-
-```json
-{
-  "mcpServers": {
-    "printferry": {
-      "command": "printferry-mcp",
-      "env": {
-        "PRINTFERRY_URL": "http://your-host:8787",
-        "PRINTFERRY_TOKEN": "your-api-token"
-      }
-    }
-  }
-}
-```
-
-Or with a token file:
 
 ```json
 {
@@ -98,6 +65,33 @@ Or with a token file:
   }
 }
 ```
+
+### Environment variables
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `PRINTFERRY_URL` | Yes | Your PrintFerry server address (e.g. `http://192.168.1.50:8787`) |
+| `PRINTFERRY_TOKEN_FILE` | Yes* | Path to a file containing the API token |
+| `PRINTFERRY_TOKEN` | No | API token directly (prefer `PRINTFERRY_TOKEN_FILE`) |
+
+\* Either `PRINTFERRY_TOKEN` or `PRINTFERRY_TOKEN_FILE` must be set.
+
+### Install without setup
+
+If you only need the MCP server binary (setup handles this automatically):
+
+```sh
+uv tool install "printferry-mcp @ git+https://github.com/benitezhm/printferry#subdirectory=mcp"
+```
+
+## If your token is exposed
+
+If a token was pasted into a chat or visible in shell history:
+
+1. Replace it: click "Replace token" in the PrintFerry web UI, or run `printferry rotate-token credentials.toml` on the server.
+2. Run `printferry-mcp setup <url>` again on each computer that uses PrintFerry.
+
+The token file at `~/.config/printferry/token` is plain text readable by your user account, including by agents running as that user. This protects the chat history, not a compromised computer. PrintFerry serves plain HTTP — use a VPN or HTTPS reverse proxy for network security.
 
 ## Tools
 
@@ -119,12 +113,12 @@ Or with a token file:
 
 ## Error messages
 
-If misconfigured, the MCP server returns actionable messages explaining what to fix:
+If misconfigured, the MCP server returns actionable messages:
 
-- **Missing URL**: tells you to set `PRINTFERRY_URL` and shows the reconfigure command
-- **Missing token**: tells you to set `PRINTFERRY_TOKEN` or `PRINTFERRY_TOKEN_FILE`
-- **Auth failure (401/403)**: tells you the token was rejected and how to get a new one
-- **Connection error**: tells you the server is unreachable and to check the URL
+- **Missing URL/token**: points to the `setup` command (never suggests putting the token in a command)
+- **Token file missing or empty**: names the path and points to `setup`
+- **Auth failure (401/403)**: notes the token may have been replaced and points to `setup`
+- **Connection error**: names the URL and suggests checking the server
 
 The server never includes the token value in error messages.
 
