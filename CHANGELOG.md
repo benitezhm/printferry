@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.1.6] - 2027-01-01
+
+### Added
+
+- Web UI shows API token behind operator login — click "API token" to reveal and copy.
+- `show-token` CLI command and plaintext token storage (from v0.1.2) are now complemented by browser access.
+
 ## [0.1.5] - 2027-01-01
 
 ### Fixed
@@ -71,6 +78,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - No shell interpolation, no arbitrary CUPS options, no default credentials.
 - Refuses to run as root.
 
+[0.1.6]: https://github.com/benitezhm/printferry/releases/tag/v0.1.6
 [0.1.5]: https://github.com/benitezhm/printferry/releases/tag/v0.1.5
 [0.1.4]: https://github.com/benitezhm/printferry/releases/tag/v0.1.4
 [0.1.3]: https://github.com/benitezhm/printferry/releases/tag/v0.1.3
