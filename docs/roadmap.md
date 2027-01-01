@@ -42,7 +42,7 @@ Work in small, testable milestones. Commit each independently, with clear accept
 
 ## Software verification
 
-Fedora x86_64 passed formatting, strict Clippy, thirteen Rust tests, a separate isolated cupsd null-queue test (including missing and disabled queues), release restart checks and the Chromium workflow. The sample unit passed systemd-analyze verify with the local executable path. The dependency license metadata was reviewed locally. Hosted CI and its advisory check remain pending. See [operations](operations.md) for limits and acceptance gaps.
+Fedora x86_64 passed formatting, strict Clippy, fourteen Rust tests, a separate isolated cupsd null-queue test (including missing and disabled queues), release restart checks and the Chromium workflow. The sample unit passed systemd-analyze verify with the local executable path. The dependency license metadata was reviewed locally (all permissive: MIT, Apache-2.0, BSD-3-Clause). Hosted CI remains pending. See [operations](operations.md) for limits and acceptance gaps.
 
 ## M4 — Agent-ready API
 

@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.1.1] - 2027-01-01
+
+### Changed
+
+- Web UI job list now polls every second for live updates (agent-submitted jobs appear immediately).
+- MCP `print_document` generates content-derived idempotency keys by default for safe retries.
+- MCP `print_document` refuses to auto-select a printer that is not accepting jobs.
+- MCP `get_job_status` reports terminal vs non-terminal state with polling guidance.
+- MCP `print_document` handles 502 uncertain outcomes with explicit guidance.
+- Corrected binary download URLs in README to match release asset filenames.
+- Corrected Claude Code MCP installation command (`-e` flags before `--` separator).
+- Softened CUPS-specific language across OpenAPI spec, error messages and UI to be print-system-agnostic.
+- SECURITY.md restructured with version table and private vulnerability reporting link.
+- Documentation consistency pass: updated test counts, platform claims and API examples.
+
 ## [0.1.0] - 2026-12-30
 
 ### Added
@@ -32,4 +47,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - No shell interpolation, no arbitrary CUPS options, no default credentials.
 - Refuses to run as root.
 
+[0.1.1]: https://github.com/benitezhm/printferry/releases/tag/v0.1.1
 [0.1.0]: https://github.com/benitezhm/printferry/releases/tag/v0.1.0

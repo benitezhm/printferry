@@ -104,7 +104,13 @@ async def print_document(
                 return "Error: no printers configured"
             if queue is None:
                 accepting = [p for p in printers if p.get("availability") == "accepting"]
-                selected = accepting[0] if accepting else printers[0]
+                if accepting:
+                    selected = accepting[0]
+                else:
+                    return (
+                        f"Error: no printers are currently accepting jobs. "
+                        f"Available printers: {', '.join(p['id'] + ' (' + p.get('availability', 'unknown') + ')' for p in printers)}"
+                    )
                 queue = selected["id"]
             else:
                 selected = next((p for p in printers if p["id"] == queue), None)
