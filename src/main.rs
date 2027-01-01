@@ -179,14 +179,15 @@ async fn token<A: Adapter>(State(s): State<Shared<A>>) -> Json<Value> {
 }
 async fn rotate<A: Adapter>(State(s): State<Shared<A>>) -> Result<Json<Value>, Error> {
     let new_token = if let Some(path) = &s.cred_path {
-        rotate_token_file(path).map_err(|msg| {
-            let hint = if msg.contains("Permission denied") || msg.contains("permission denied") {
+        rotate_token_file(path).map_err(|e| {
+            let hint = if e.not_writable {
                 format!(
-                    "{msg}. If using systemd, move credentials to the StateDirectory — \
-                     see docs/operations.md § Private deployment checklist."
+                    "{}. If using systemd, move credentials to the StateDirectory — \
+                     see docs/operations.md § Private deployment checklist.",
+                    e.message
                 )
             } else {
-                msg
+                e.message
             };
             error(Code::INTERNAL_SERVER_ERROR, "rotation_failed", &hint)
         })?

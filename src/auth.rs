@@ -100,28 +100,64 @@ pub fn load_store(path: &str) -> Result<CredentialStore, &'static str> {
         .map_err(|_| "Invalid hash file")
 }
 
-pub fn rotate_token_file(cred_path: &Path) -> Result<String, String> {
+pub struct RotateError {
+    pub message: String,
+    pub not_writable: bool,
+}
+impl std::fmt::Display for RotateError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+impl std::fmt::Debug for RotateError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self, f)
+    }
+}
+impl std::error::Error for RotateError {}
+
+fn io_rotate_err(context: &str, e: std::io::Error) -> RotateError {
+    let not_writable = matches!(
+        e.kind(),
+        std::io::ErrorKind::PermissionDenied | std::io::ErrorKind::ReadOnlyFilesystem
+    );
+    RotateError {
+        message: format!("{context}: {e}"),
+        not_writable,
+    }
+}
+
+pub fn rotate_token_file(cred_path: &Path) -> Result<String, RotateError> {
     use std::os::unix::io::AsRawFd;
 
-    let lock = File::open(cred_path).map_err(|e| format!("Cannot open credentials file: {e}"))?;
+    let lock =
+        File::open(cred_path).map_err(|e| io_rotate_err("Cannot open credentials file", e))?;
     if unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX) } != 0 {
-        return Err("Cannot acquire file lock".into());
+        return Err(RotateError {
+            message: "Cannot acquire file lock".into(),
+            not_writable: false,
+        });
     }
 
-    let content =
-        fs::read_to_string(cred_path).map_err(|e| format!("Cannot read credentials file: {e}"))?;
-    let mut store: CredentialStore =
-        toml::from_str(&content).map_err(|e| format!("Invalid credentials file: {e}"))?;
+    let content = fs::read_to_string(cred_path)
+        .map_err(|e| io_rotate_err("Cannot read credentials file", e))?;
+    let mut store: CredentialStore = toml::from_str(&content).map_err(|e| RotateError {
+        message: format!("Invalid credentials file: {e}"),
+        not_writable: false,
+    })?;
 
     let new_token = random();
     store.token = new_token.clone();
 
-    let dir = cred_path
-        .parent()
-        .ok_or_else(|| "No parent directory".to_string())?;
+    let dir = cred_path.parent().ok_or_else(|| RotateError {
+        message: "No parent directory".into(),
+        not_writable: false,
+    })?;
     let tmp_path = dir.join(".credentials.tmp");
-    let serialized =
-        toml::to_string(&store).map_err(|e| format!("Cannot serialize credentials: {e}"))?;
+    let serialized = toml::to_string(&store).map_err(|e| RotateError {
+        message: format!("Cannot serialize credentials: {e}"),
+        not_writable: false,
+    })?;
 
     let mut tmp = fs::OpenOptions::new()
         .write(true)
@@ -129,15 +165,15 @@ pub fn rotate_token_file(cred_path: &Path) -> Result<String, String> {
         .truncate(true)
         .mode(0o600)
         .open(&tmp_path)
-        .map_err(|e| format!("Cannot create temp file: {e}"))?;
+        .map_err(|e| io_rotate_err("Cannot create temp file", e))?;
     tmp.write_all(serialized.as_bytes())
-        .map_err(|e| format!("Cannot write temp file: {e}"))?;
+        .map_err(|e| io_rotate_err("Cannot write temp file", e))?;
     tmp.sync_all()
-        .map_err(|e| format!("Cannot sync temp file: {e}"))?;
+        .map_err(|e| io_rotate_err("Cannot sync temp file", e))?;
     drop(tmp);
 
     fs::rename(&tmp_path, cred_path)
-        .map_err(|e| format!("Cannot replace credentials file: {e}"))?;
+        .map_err(|e| io_rotate_err("Cannot replace credentials file", e))?;
 
     Ok(new_token)
 }

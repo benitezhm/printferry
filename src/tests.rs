@@ -520,7 +520,8 @@ fn rotate_token_file_preserves_old_on_missing_dir() {
     // Restore permissions for cleanup
     fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o755)).unwrap();
 
-    assert!(result.is_err());
+    let err = result.unwrap_err();
+    assert!(err.not_writable);
     let reloaded = load_store(path.to_str().unwrap()).unwrap();
     assert_eq!(reloaded.token(), old_token);
 }

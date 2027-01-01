@@ -148,38 +148,40 @@ UVX_LAUNCH = [
 UVX_SETUP = " ".join(UVX_LAUNCH) + " setup"
 
 
-def _register_claude(url: str) -> bool:
+def _register_claude(url: str) -> bool | None:
+    """Register with Claude Code. Returns True on success, False on failure, None if declined."""
     claude = shutil.which("claude")
     if not claude:
         return False
 
-    check = subprocess.run(
-        [claude, "mcp", "get", "printferry", "-s", "user"],
-        capture_output=True,
-    )
-    if check.returncode == 0:
-        answer = input("\nClaude Code already has a 'printferry' MCP entry. Replace? [y/N] ")
-        if answer.strip().lower() != "y":
-            print("Skipped Claude Code registration.", file=sys.stderr)
-            return False
-        subprocess.run(
-            [claude, "mcp", "remove", "printferry", "-s", "user"],
-            capture_output=True,
-        )
+    add_args = [
+        claude, "mcp", "add", "printferry", "-s", "user",
+        "-e", f"PRINTFERRY_URL={url}",
+        "-e", f"PRINTFERRY_TOKEN_FILE={TOKEN_PATH.resolve()}",
+        "--",
+        *UVX_LAUNCH,
+    ]
 
-    result = subprocess.run(
-        [
-            claude, "mcp", "add", "printferry", "-s", "user",
-            "-e", f"PRINTFERRY_URL={url}",
-            "-e", f"PRINTFERRY_TOKEN_FILE={TOKEN_PATH.resolve()}",
-            "--",
-            *UVX_LAUNCH,
-        ],
+    result = subprocess.run(add_args, capture_output=True, text=True)
+    if result.returncode == 0:
+        return True
+
+    stderr = result.stderr.strip()
+    if "already exists" not in stderr.lower():
+        print(f"Claude Code registration failed: {stderr or 'unknown error'}", file=sys.stderr)
+        return False
+
+    answer = input("\nClaude Code already has a 'printferry' MCP entry. Replace? [y/N] ")
+    if answer.strip().lower() != "y":
+        return None
+
+    subprocess.run(
+        [claude, "mcp", "remove", "printferry", "-s", "user"],
         capture_output=True,
-        text=True,
     )
+    result = subprocess.run(add_args, capture_output=True, text=True)
     if result.returncode != 0:
-        msg = result.stderr.strip() or result.stdout.strip() or "unknown error"
+        msg = result.stderr.strip() or "unknown error"
         print(f"Claude Code registration failed: {msg}", file=sys.stderr)
     return result.returncode == 0
 
@@ -266,20 +268,28 @@ def setup(args: list[str]) -> None:
         preset_ids = ", ".join(pr["id"] for pr in p.get("presets", []))
         print(f"  {p['name']} ({status}) — presets: {preset_ids}")
 
-    if registered:
+    uvx_cmd = " ".join(UVX_LAUNCH)
+    manual_cmd = (
+        f"  claude mcp add printferry -s user \\\n"
+        f"    -e PRINTFERRY_URL={url} \\\n"
+        f"    -e PRINTFERRY_TOKEN_FILE={TOKEN_PATH.resolve()} \\\n"
+        f"    -- {uvx_cmd}"
+    )
+    if registered is True:
         print("\nRegistered with Claude Code.")
         print("Start a new Claude Code session to use PrintFerry.")
+    elif registered is None:
+        print(f"\nToken saved to {TOKEN_PATH}")
+        print("Registration skipped. To register later:")
+        print(manual_cmd)
+    elif not shutil.which("claude"):
+        print(f"\nToken saved to {TOKEN_PATH}")
+        print("Claude Code not found. To register manually:")
+        print(manual_cmd)
     else:
         print(f"\nToken saved to {TOKEN_PATH}")
-        if not shutil.which("claude"):
-            print("\nClaude Code not found. To register manually:")
-        else:
-            print("\nTo register with a different scope:")
-        uvx_cmd = " ".join(UVX_LAUNCH)
-        print(f"  claude mcp add printferry -s user \\")
-        print(f"    -e PRINTFERRY_URL={url} \\")
-        print(f"    -e PRINTFERRY_TOKEN_FILE={TOKEN_PATH.resolve()} \\")
-        print(f"    -- {uvx_cmd}")
+        print("Registration failed. To register manually:")
+        print(manual_cmd)
 
 
 @mcp.tool()
