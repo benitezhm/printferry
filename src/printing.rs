@@ -230,15 +230,16 @@ impl Adapter for Demo {
         }
     }
 }
+#[derive(Default)]
 pub struct Cups {
-    host: &'static str,
+    host: Option<&'static str>,
     cache: std::sync::Mutex<std::collections::HashMap<String, (Instant, Availability)>>,
 }
-impl Default for Cups {
-    fn default() -> Self {
-        Self {
-            host: "localhost:631",
-            cache: std::sync::Mutex::default(),
+impl Cups {
+    fn host_args(&self) -> Vec<&str> {
+        match self.host {
+            Some(h) => vec!["-h", h],
+            None => vec![],
         }
     }
 }
@@ -293,7 +294,9 @@ impl Adapter for Cups {
                 return *status;
             }
         }
-        let result = match run("/usr/bin/lpstat", &["-h", self.host, "-p", q, "-a", q], &[]).await {
+        let mut args = self.host_args();
+        args.extend(["-p", q, "-a", q]);
+        let result = match run("/usr/bin/lpstat", &args, &[]).await {
             Some(s) => parse_availability(&s, q),
             None => {
                 let cache = self.cache.lock().unwrap();
@@ -312,32 +315,30 @@ impl Adapter for Cups {
         result
     }
     async fn submit(&self, q: &str, p: &Preset, c: u8, t: &str, pdf: &[u8]) -> Option<u32> {
-        let out = run(
-            "/usr/bin/lp",
-            &[
-                "-h",
-                self.host,
-                "-d",
-                q,
-                "-n",
-                &c.to_string(),
-                "-t",
-                t,
-                "-o",
-                &format!("media={}", p.media),
-                "-o",
-                "print-scaling=none",
-                "-o",
-                "sides=one-sided",
-                "-",
-            ],
-            pdf,
-        )
-        .await?;
+        let mut args = self.host_args();
+        let copies = c.to_string();
+        let media = format!("media={}", p.media);
+        args.extend([
+            "-d",
+            q,
+            "-n",
+            &copies,
+            "-t",
+            t,
+            "-o",
+            &media,
+            "-o",
+            "print-scaling=none",
+            "-o",
+            "sides=one-sided",
+            "-",
+        ]);
+        let out = run("/usr/bin/lp", &args, pdf).await?;
         acceptance(&out, q)
     }
     async fn status(&self, j: &Receipt) -> Status {
-        let uri = format!("ipp://{}/jobs/{}", self.host, j.number);
+        let host = self.host.unwrap_or("localhost");
+        let uri = format!("ipp://{host}/jobs/{}", j.number);
         match run(
             "/usr/bin/ipptool",
             &["-tv", &uri, "/dev/stdin"],
@@ -416,7 +417,7 @@ mod tests {
     #[ignore = "run via tests/cups.sh against the isolated null queue"]
     async fn isolated_cups() {
         let c = Cups {
-            host: "127.0.0.1:18631",
+            host: Some("127.0.0.1:18631"),
             cache: std::sync::Mutex::default(),
         };
         let queue = std::env::var("PF_NULL_QUEUE").expect("Use tests/cups.sh");
