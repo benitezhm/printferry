@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.1.2] - 2027-01-01
+
+### Added
+
+- `show-token` CLI command to retrieve the API token from a credentials file.
+- API token now stored in plaintext (256-bit random) for easy retrieval. Backward compatible with existing SHA-256 hashed tokens.
+
+### Changed
+
+- Documentation updated across README, operations guide, API guide and MCP README to reference `show-token`.
+
 ## [0.1.1] - 2027-01-01
 
 ### Changed
@@ -47,5 +58,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - No shell interpolation, no arbitrary CUPS options, no default credentials.
 - Refuses to run as root.
 
+[0.1.2]: https://github.com/benitezhm/printferry/releases/tag/v0.1.2
 [0.1.1]: https://github.com/benitezhm/printferry/releases/tag/v0.1.1
 [0.1.0]: https://github.com/benitezhm/printferry/releases/tag/v0.1.0

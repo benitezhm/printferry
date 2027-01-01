@@ -29,7 +29,13 @@ target/release/printferry init secrets/credentials.toml
 cp config.example.toml config.local.toml
 ```
 
-Store both generated values in a password manager. The 0600 file contains only an Argon2id password hash and SHA-256 digest of a random 256-bit bearer token. Init refuses to overwrite an existing file. For rotation generate a new file, replace the installed hashes and restart. This invalidates browser sessions and clears the in-memory job ledger. Never use a real API token for demo testing.
+Store both generated values in a password manager. The 0600 file contains an Argon2id password hash and the API token in plaintext. Init refuses to overwrite an existing file. Retrieve the API token later with:
+
+```sh
+target/release/printferry show-token secrets/credentials.toml
+```
+
+For rotation generate a new file, replace the installed credentials and restart. This invalidates browser sessions and clears the in-memory job ledger. Never use a real API token for demo testing.
 
 Edit config.local.toml before running. Set origin to the exact browser origin without a trailing slash. Local HTTP requires http://127.0.0.1 and the configured port. Use the example's TOML shape. Define 1–8 printers with unique id matching CUPS and a readable name. Each has 1–8 presets with unique id, paper exactly as in the example and one verified CUPS media keyword. Remove untested entries. IDs and media begin with an ASCII letter or digit and permit letters, digits, dot, underscore and hyphen. The adapter requests one-sided printing and no scaling. CUPS drivers may ignore these requests. A4, A6, 102.3 × 152 mm (290 × 431 pt), 100 × 150 mm and 4 × 6 in are distinct portrait sizes. Maxima are 16 MiB per file, 50 pages and 50 copies. Defaults are 10 MiB, 25 pages and 10 copies.
 

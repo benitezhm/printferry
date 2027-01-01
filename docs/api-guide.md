@@ -7,6 +7,9 @@ All API routes require a Bearer token in the `Authorization` header. Generate cr
 ```sh
 printferry init credentials.toml
 # prints: Operator password: ... API token: <TOKEN>
+
+# Retrieve the token later
+printferry show-token credentials.toml
 ```
 
 ## Discover printers

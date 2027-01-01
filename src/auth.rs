@@ -37,11 +37,14 @@ impl Credentials {
         (
             Self {
                 password: encoded,
-                token: hash(&token),
+                token: token.clone(),
             },
             password,
             token,
         )
+    }
+    pub fn token(&self) -> &str {
+        &self.token
     }
     pub fn check(&self, input: &str) -> bool {
         PasswordHash::new(&self.password).is_ok_and(|ph| {
@@ -55,7 +58,12 @@ impl Credentials {
         header(h, "authorization")
             .strip_prefix("Bearer ")
             .is_some_and(|s| {
-                s.len() == 64 && bool::from(hash(s).as_bytes().ct_eq(self.token.as_bytes()))
+                s.len() == 64
+                    && if self.token.len() == 64 {
+                        bool::from(s.as_bytes().ct_eq(self.token.as_bytes()))
+                    } else {
+                        bool::from(hash(s).as_bytes().ct_eq(self.token.as_bytes()))
+                    }
             })
     }
 }
