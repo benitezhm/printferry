@@ -59,11 +59,8 @@ impl Credentials {
             .strip_prefix("Bearer ")
             .is_some_and(|s| {
                 s.len() == 64
-                    && if self.token.len() == 64 {
-                        bool::from(s.as_bytes().ct_eq(self.token.as_bytes()))
-                    } else {
-                        bool::from(hash(s).as_bytes().ct_eq(self.token.as_bytes()))
-                    }
+                    && (bool::from(s.as_bytes().ct_eq(self.token.as_bytes()))
+                        || bool::from(hash(s).as_bytes().ct_eq(self.token.as_bytes())))
             })
     }
 }
