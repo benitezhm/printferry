@@ -230,10 +230,16 @@ impl Adapter for Demo {
         }
     }
 }
-pub struct Cups(&'static str);
+pub struct Cups {
+    host: &'static str,
+    cache: std::sync::Mutex<std::collections::HashMap<String, (Instant, Availability)>>,
+}
 impl Default for Cups {
     fn default() -> Self {
-        Self("localhost:631")
+        Self {
+            host: "localhost:631",
+            cache: std::sync::Mutex::default(),
+        }
     }
 }
 fn acceptance(output: &str, q: &str) -> Option<u32> {
@@ -267,28 +273,50 @@ fn job_state(output: &str, title: &str) -> Status {
         _ => Status::Unknown,
     }
 }
+fn parse_availability(s: &str, q: &str) -> Availability {
+    if s.contains(&format!("printer {q} disabled")) || s.contains(&format!("{q} not accepting")) {
+        Availability::Stopped
+    } else if s.contains(&format!("printer {q} ")) && s.contains(&format!("{q} accepting requests"))
+    {
+        Availability::Accepting
+    } else {
+        Availability::Unknown
+    }
+}
 impl Adapter for Cups {
     async fn availability(&self, q: &str) -> Availability {
-        let Some(s) = run("/usr/bin/lpstat", &["-h", self.0, "-p", q, "-a", q], &[]).await else {
-            return Availability::Unknown;
-        };
-        if s.contains(&format!("printer {q} disabled")) || s.contains(&format!("{q} not accepting"))
         {
-            Availability::Stopped
-        } else if s.contains(&format!("printer {q} "))
-            && s.contains(&format!("{q} accepting requests"))
-        {
-            Availability::Accepting
-        } else {
-            Availability::Unknown
+            let cache = self.cache.lock().unwrap();
+            if let Some((at, status)) = cache.get(q)
+                && at.elapsed() < Duration::from_secs(15)
+            {
+                return *status;
+            }
         }
+        let result = match run("/usr/bin/lpstat", &["-h", self.host, "-p", q, "-a", q], &[]).await {
+            Some(s) => parse_availability(&s, q),
+            None => {
+                let cache = self.cache.lock().unwrap();
+                if let Some((at, status)) = cache.get(q)
+                    && at.elapsed() < Duration::from_secs(120)
+                {
+                    return *status;
+                }
+                Availability::Unknown
+            }
+        };
+        self.cache
+            .lock()
+            .unwrap()
+            .insert(q.to_owned(), (Instant::now(), result));
+        result
     }
     async fn submit(&self, q: &str, p: &Preset, c: u8, t: &str, pdf: &[u8]) -> Option<u32> {
         let out = run(
             "/usr/bin/lp",
             &[
                 "-h",
-                self.0,
+                self.host,
                 "-d",
                 q,
                 "-n",
@@ -309,7 +337,7 @@ impl Adapter for Cups {
         acceptance(&out, q)
     }
     async fn status(&self, j: &Receipt) -> Status {
-        let uri = format!("ipp://{}/jobs/{}", self.0, j.number);
+        let uri = format!("ipp://{}/jobs/{}", self.host, j.number);
         match run(
             "/usr/bin/ipptool",
             &["-tv", &uri, "/dev/stdin"],
@@ -387,7 +415,10 @@ mod tests {
     #[tokio::test]
     #[ignore = "run via tests/cups.sh against the isolated null queue"]
     async fn isolated_cups() {
-        let c = Cups("127.0.0.1:18631");
+        let c = Cups {
+            host: "127.0.0.1:18631",
+            cache: std::sync::Mutex::default(),
+        };
         let queue = std::env::var("PF_NULL_QUEUE").expect("Use tests/cups.sh");
         assert!(queue.starts_with("PrintFerryTest"));
         let mut cfg = Config::parse(include_str!("../config.example.toml")).unwrap();
