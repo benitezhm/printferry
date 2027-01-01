@@ -21,7 +21,10 @@ with tempfile.TemporaryDirectory() as folder:
     token = re.search(rb"API token: (\w+)", data)[1].decode()
     password = re.search(rb"Operator password: (\w+)", data)[1]
     assert hashes.stat().st_mode & 0o777 == 0o600
-    assert token.encode() not in hashes.read_bytes() and password not in hashes.read_bytes()
+    assert password not in hashes.read_bytes()
+    assert token.encode() in hashes.read_bytes()
+    show = subprocess.run([binary, "show-token", hashes], capture_output=True, text=True, check=True)
+    assert show.stdout.strip() == token
     cookie = None
     for _ in range(2):
         app = subprocess.Popen([binary, "--demo", hashes], stdout=subprocess.PIPE)
