@@ -5,11 +5,15 @@ MCP server that gives AI agents the ability to print via [PrintFerry](https://gi
 ## Install
 
 ```sh
+# From the repository
 cd mcp/
 pip install .
-# or
-uv pip install .
+
+# Or with uv (recommended)
+uv tool install ./mcp
 ```
+
+After editing the MCP code, reinstall with `uv tool install --reinstall ./mcp` or `pip install ./mcp`.
 
 ## Configuration
 
@@ -41,11 +45,20 @@ Add to `claude_desktop_config.json`:
 ## Claude Code
 
 ```sh
+# Available in the current project only (default)
 claude mcp add printferry \
   -e PRINTFERRY_URL=http://your-printferry-host:8787 \
   -e PRINTFERRY_TOKEN=your-api-token-here \
   -- printferry-mcp
+
+# Available in all projects
+claude mcp add printferry -s user \
+  -e PRINTFERRY_URL=http://your-printferry-host:8787 \
+  -e PRINTFERRY_TOKEN=your-api-token-here \
+  -- printferry-mcp
 ```
+
+Start a new Claude Code session after adding the MCP server, or check `/mcp` to verify it connected.
 
 ## Tools
 

@@ -7,7 +7,17 @@ from pathlib import Path
 import httpx
 from mcp.server.mcpserver import MCPServer
 
-mcp = MCPServer("printferry")
+mcp = MCPServer(
+    "printferry",
+    instructions=(
+        "PrintFerry is a self-hosted print gateway. It lets you send PDF documents "
+        "to physical printers (thermal label printers, office printers, etc.) over "
+        "a private network. Use list_printers to discover available printers and "
+        "paper sizes, print_document to print a PDF file, and get_job_status to "
+        "confirm the job reached the printer. A 'completed' status means the print "
+        "system processed the job — not that paper was physically printed."
+    ),
+)
 
 
 def _url() -> str:
