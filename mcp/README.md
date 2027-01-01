@@ -4,25 +4,66 @@ MCP server that gives AI agents the ability to print via [PrintFerry](https://gi
 
 ## Install
 
-```sh
-# From the repository
-cd mcp/
-pip install .
+No need to clone the repository — install directly with `uv` or `pip`:
 
-# Or with uv (recommended)
-uv tool install ./mcp
+```sh
+# Recommended (uv)
+uv tool install "printferry-mcp @ git+https://github.com/benitezhm/printferry#subdirectory=mcp"
+
+# Or with pip
+pip install "printferry-mcp @ git+https://github.com/benitezhm/printferry#subdirectory=mcp"
 ```
 
-After editing the MCP code, reinstall with `uv tool install --reinstall ./mcp` or `pip install ./mcp`.
+To update after a new release:
+
+```sh
+uv tool install --reinstall "printferry-mcp @ git+https://github.com/benitezhm/printferry#subdirectory=mcp"
+```
 
 ## Configuration
 
 Set two environment variables:
 
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `PRINTFERRY_URL` | Yes | Your PrintFerry server address (e.g. `http://192.168.1.50:8787`) |
+| `PRINTFERRY_TOKEN` | Yes* | API token from `printferry show-token` or the web UI |
+| `PRINTFERRY_TOKEN_FILE` | No | Path to a file containing the token (alternative to `PRINTFERRY_TOKEN`) |
+
+\* Either `PRINTFERRY_TOKEN` or `PRINTFERRY_TOKEN_FILE` must be set.
+
+### Token file (recommended for Claude Code)
+
+Using `PRINTFERRY_TOKEN_FILE` keeps the token out of your chat transcript:
+
 ```sh
-export PRINTFERRY_URL="http://your-printferry-host:8787"   # your PrintFerry instance
-export PRINTFERRY_TOKEN="your-api-token-here"        # from `printferry init` or `printferry show-token`
+# Save your token to a file
+printferry show-token credentials.toml > ~/.config/printferry/token
+
+# Or copy it from the web UI
+echo "your-token-here" > ~/.config/printferry/token
+chmod 600 ~/.config/printferry/token
 ```
+
+Then point to the file instead of passing the token directly.
+
+## Claude Code
+
+```sh
+# Recommended: token file keeps the token out of the transcript
+claude mcp add printferry -s user \
+  -e PRINTFERRY_URL=http://your-host:8787 \
+  -e PRINTFERRY_TOKEN_FILE=~/.config/printferry/token \
+  -- printferry-mcp
+
+# Alternative: token directly (visible in transcript)
+claude mcp add printferry -s user \
+  -e PRINTFERRY_URL=http://your-host:8787 \
+  -e PRINTFERRY_TOKEN=your-api-token \
+  -- printferry-mcp
+```
+
+Start a new Claude Code session after adding the MCP server, or check `/mcp` to verify it connected.
 
 ## Claude Desktop
 
@@ -34,31 +75,29 @@ Add to `claude_desktop_config.json`:
     "printferry": {
       "command": "printferry-mcp",
       "env": {
-        "PRINTFERRY_URL": "http://your-printferry-host:8787",
-        "PRINTFERRY_TOKEN": "your-api-token-here"
+        "PRINTFERRY_URL": "http://your-host:8787",
+        "PRINTFERRY_TOKEN": "your-api-token"
       }
     }
   }
 }
 ```
 
-## Claude Code
+Or with a token file:
 
-```sh
-# Available in the current project only (default)
-claude mcp add printferry \
-  -e PRINTFERRY_URL=http://your-printferry-host:8787 \
-  -e PRINTFERRY_TOKEN=your-api-token-here \
-  -- printferry-mcp
-
-# Available in all projects
-claude mcp add printferry -s user \
-  -e PRINTFERRY_URL=http://your-printferry-host:8787 \
-  -e PRINTFERRY_TOKEN=your-api-token-here \
-  -- printferry-mcp
+```json
+{
+  "mcpServers": {
+    "printferry": {
+      "command": "printferry-mcp",
+      "env": {
+        "PRINTFERRY_URL": "http://your-host:8787",
+        "PRINTFERRY_TOKEN_FILE": "/home/you/.config/printferry/token"
+      }
+    }
+  }
+}
 ```
-
-Start a new Claude Code session after adding the MCP server, or check `/mcp` to verify it connected.
 
 ## Tools
 
@@ -77,6 +116,17 @@ Start a new Claude Code session after adding the MCP server, or check `/mcp` to 
 | `preset` | No | Paper preset ID. Defaults to first preset on selected printer |
 | `copies` | No | Number of copies (default 1) |
 | `idempotency_key` | No | Key for safe retries. Same key + same payload = same result. If omitted, derived from file content + options (identical calls auto-deduplicate) |
+
+## Error messages
+
+If misconfigured, the MCP server returns actionable messages explaining what to fix:
+
+- **Missing URL**: tells you to set `PRINTFERRY_URL` and shows the reconfigure command
+- **Missing token**: tells you to set `PRINTFERRY_TOKEN` or `PRINTFERRY_TOKEN_FILE`
+- **Auth failure (401/403)**: tells you the token was rejected and how to get a new one
+- **Connection error**: tells you the server is unreachable and to check the URL
+
+The server never includes the token value in error messages.
 
 ## Filesystem access
 
