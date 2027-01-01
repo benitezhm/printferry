@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.1.3] - 2027-01-01
+
+### Fixed
+
+- Bearer token auth now works with both old (SHA-256 hashed) and new (plaintext) credential files.
+
 ## [0.1.2] - 2027-01-01
 
 ### Added
@@ -58,6 +64,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - No shell interpolation, no arbitrary CUPS options, no default credentials.
 - Refuses to run as root.
 
+[0.1.3]: https://github.com/benitezhm/printferry/releases/tag/v0.1.3
 [0.1.2]: https://github.com/benitezhm/printferry/releases/tag/v0.1.2
 [0.1.1]: https://github.com/benitezhm/printferry/releases/tag/v0.1.1
 [0.1.0]: https://github.com/benitezhm/printferry/releases/tag/v0.1.0
