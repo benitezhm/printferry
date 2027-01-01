@@ -31,12 +31,12 @@ Download from [GitHub releases](https://github.com/benitezhm/printferry/releases
 
 ```sh
 # x86_64 Linux
-curl -LO https://github.com/benitezhm/printferry/releases/latest/download/printferry-x86_64-linux
-chmod +x printferry-x86_64-linux && mv printferry-x86_64-linux printferry
+curl -LO https://github.com/benitezhm/printferry/releases/latest/download/printferry-linux-x86_64
+chmod +x printferry-linux-x86_64 && mv printferry-linux-x86_64 printferry
 
 # aarch64 Linux (Raspberry Pi)
-curl -LO https://github.com/benitezhm/printferry/releases/latest/download/printferry-aarch64-linux
-chmod +x printferry-aarch64-linux && mv printferry-aarch64-linux printferry
+curl -LO https://github.com/benitezhm/printferry/releases/latest/download/printferry-linux-aarch64
+chmod +x printferry-linux-aarch64 && mv printferry-linux-aarch64 printferry
 ```
 
 **Runtime dependencies** (not bundled): `pdfinfo` (poppler-utils) and `prlimit` (util-linux). For real printing, also `lp`, `lpstat`, `ipptool` (cups-client, cups-ipp-utils).
@@ -89,6 +89,7 @@ See the [API guide](docs/api-guide.md) and [OpenAPI spec](docs/openapi.yaml) for
 import requests, time
 
 BASE = "http://127.0.0.1:8787"
+TOKEN = "your-api-token"  # from `printferry init`
 HEADERS = {"Authorization": f"Bearer {TOKEN}"}
 
 # 1. Discover printers

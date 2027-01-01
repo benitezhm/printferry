@@ -41,9 +41,10 @@ Add to `claude_desktop_config.json`:
 ## Claude Code
 
 ```sh
-claude mcp add printferry -- printferry-mcp \
-  --env PRINTFERRY_URL=http://your-printferry-host:8787 \
-  --env PRINTFERRY_TOKEN=your-api-token-here
+claude mcp add printferry \
+  -e PRINTFERRY_URL=http://your-printferry-host:8787 \
+  -e PRINTFERRY_TOKEN=your-api-token-here \
+  -- printferry-mcp
 ```
 
 ## Tools

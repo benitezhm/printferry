@@ -54,7 +54,7 @@ function start() {
   const copies = byId('copies'), send = byId('send'), drop = byId('drop'), jobs = byId('jobs');
   const demo = document.body.dataset.demo === 'true';
   const emptyHint = byId('hint').textContent;
-  let printers = [], limit = +file.dataset.limit * 1048576, key, sending = false, timer, delay = 2000, loading = false;
+  let printers = [], limit = +file.dataset.limit * 1048576, key, sending = false, timer, loading = false;
   let detected, inspection = Promise.resolve();
   const selected = () => printers.find(p => p.id === queue.value);
   const ready = () => selected()?.availability === 'accepting';
@@ -181,13 +181,11 @@ function start() {
         queue.replaceChildren(...printers.map(p => new Option(p.name, p.id)));
         queue.value = printers.find(p => p.id === previous)?.id || printers.find(p => p.availability === 'accepting')?.id || printers[0].id;
         destination(true);
-        delay = 2000;
       }
       const {jobs:list} = await request('jobs');
       display(list);
-      if (!document.hidden && list.some(j => ['queued','processing','held'].includes(j.status))) {
-        timer = setTimeout(() => refresh(false), delay);
-        delay = Math.min(delay * 1.5, 30000);
+      if (!document.hidden) {
+        timer = setTimeout(() => refresh(false), 1000);
       }
     } catch (e) {
       if (all) { printers = []; destination(false); }
@@ -214,13 +212,12 @@ function start() {
       file.value = '';
       copies.value = '1';
       choose();
-      message((demo ? 'Simulator' : 'CUPS') + ' accepted job #' + job.job_number + '.');
+      message((demo ? 'Simulator' : 'Printer') + ' accepted job #' + job.job_number + '.');
     } catch (e) {
       message(e instanceof TypeError || e instanceof SyntaxError ? 'Response lost. Check jobs before printing again.' : e.message, true);
     } finally {
       sending = false;
       controls();
-      delay = 2000;
       await refresh(false);
     }
   };
