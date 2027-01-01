@@ -89,19 +89,80 @@ Lingering starts the user's enabled services without an interactive login. Stop 
 
 ## Private deployment checklist
 
-After approval, install the chosen binary as root-owned /usr/local/bin/printferry (0755). Create a system user and group named printferry with no login shell. Install the config as /etc/printferry/config.toml with owner root, group printferry, directory 0750 and file 0640. The credentials file lives in `/var/lib/printferry/credentials.toml` (the systemd `StateDirectory`), owned by the printferry user with mode 0600, so that `rotate-token` and the web UI can write to it without loosening `ProtectSystem=strict`. Review [the service](../deploy/printferry.service) on the target distribution, including address restrictions, PrivateDevices, memory cap and access to CUPS. Install it under /etc/systemd/system, reload systemd, then enable and start printferry.service. Verify restart after failure and reboot before a pilot.
+After approval, install the chosen binary as root-owned /usr/local/bin/printferry (0755). Create a system user and group named printferry with no login shell. Install the config as /etc/printferry/config.toml with owner root, group printferry, directory 0750 and file 0640. The credentials file lives in `/var/lib/printferry/credentials.toml` (the systemd `StateDirectory`), owned by the printferry user with mode 0600, so that `rotate-token` and the web UI can write to it without loosening `ProtectSystem=strict`. Review [the service](../deploy/printferry.service) on the target distribution, including address restrictions, PrivateDevices, memory cap and access to CUPS. Install it under /etc/systemd/system as a starting point, reload systemd, then customise with a drop-in (see below) for `--bind`, credential paths and any other site-specific settings. Enable and start printferry.service. Verify restart after failure and reboot before a pilot.
 
-For existing installs, move credentials to the state directory and install the updated service file:
+### Migrating credentials to the state directory
+
+This is only needed if the service cannot write to its current credentials folder (e.g. credentials in `/etc/printferry/` under `ProtectSystem=strict`). Check with:
+
+```sh
+sudo -u printferry test -w /etc/printferry && echo writable || echo read-only
+```
+
+If read-only, move credentials and add a systemd drop-in:
 
 ```sh
 sudo mkdir -p /var/lib/printferry
 sudo mv /etc/printferry/credentials.toml /var/lib/printferry/
 sudo chown printferry:printferry /var/lib/printferry/credentials.toml
 sudo chmod 600 /var/lib/printferry/credentials.toml
-sudo cp deploy/printferry.service /etc/systemd/system/
+```
+
+Then create a drop-in that adds the state directory and updates the credentials path. Do **not** copy the supplied service file over the installed one — it may remove `--bind` or other local customisations.
+
+```sh
+sudo systemctl edit printferry.service
+```
+
+Add the following (adjust the config and credentials paths to match your install):
+
+```ini
+[Service]
+StateDirectory=printferry
+StateDirectoryMode=0700
+ExecStart=
+ExecStart=/usr/local/bin/printferry serve /etc/printferry/config.toml /var/lib/printferry/credentials.toml
+```
+
+The blank `ExecStart=` clears the original command before setting the new one. Reload and restart:
+
+```sh
 sudo systemctl daemon-reload
 sudo systemctl restart printferry.service
 ```
+
+### Enabling LAN or VPN access
+
+The supplied service file restricts traffic to localhost (`IPAddressAllow=localhost`, no `--bind`). To accept connections from a private network, create a drop-in:
+
+```sh
+sudo systemctl edit printferry.service
+```
+
+```ini
+[Service]
+ExecStart=
+ExecStart=/usr/local/bin/printferry serve /etc/printferry/config.toml /var/lib/printferry/credentials.toml --bind 192.168.1.50
+IPAddressAllow=192.168.1.0/24
+```
+
+Replace the bind address and allowed range with your LAN or VPN subnet. For a NetBird/Tailscale VPN address:
+
+```ini
+[Service]
+ExecStart=
+ExecStart=/usr/local/bin/printferry serve /etc/printferry/config.toml /var/lib/printferry/credentials.toml --bind 100.99.61.170
+IPAddressAllow=100.64.0.0/10
+```
+
+Reload and restart after editing:
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl restart printferry.service
+```
+
+Verify with `curl http://<bind-address>:8787/healthz` from another device on the same network.
 
 Use a same-host private HTTPS reverse proxy with a trusted certificate. Configure origin to match its external HTTPS origin including any nonstandard port. Forward the original path and Origin to loopback, preserve Authorization and cookies, disable caching, request-body logging and disk buffering, and cap bodies at the selected file limit plus 16 KiB multipart overhead. Set connection and request deadlines and restrict allowed hosts. Do not expose port 631 or 8787 externally. Only allow approved devices to reach the private HTTPS port. For example, a NetBird policy can allow an operator group to reach the gateway on TCP 443. Remove broad peer access and test denial from outside the group. No VPN software is required by the app. Do not use plain HTTP off host.
 
