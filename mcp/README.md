@@ -45,7 +45,7 @@ chmod 600 ~/.config/printferry/token
 claude mcp add printferry -s user \
   -e PRINTFERRY_URL=http://your-host:8787 \
   -e PRINTFERRY_TOKEN_FILE=~/.config/printferry/token \
-  -- printferry-mcp
+  -- uvx --from "git+https://github.com/benitezhm/printferry@main#subdirectory=mcp" printferry-mcp
 ```
 
 ### Claude Desktop
@@ -56,7 +56,12 @@ Add to `claude_desktop_config.json`:
 {
   "mcpServers": {
     "printferry": {
-      "command": "printferry-mcp",
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/benitezhm/printferry@main#subdirectory=mcp",
+        "printferry-mcp"
+      ],
       "env": {
         "PRINTFERRY_URL": "http://your-host:8787",
         "PRINTFERRY_TOKEN_FILE": "/home/you/.config/printferry/token"
@@ -89,7 +94,7 @@ uv tool install "printferry-mcp @ git+https://github.com/benitezhm/printferry#su
 If a token was pasted into a chat or visible in shell history:
 
 1. Replace it: click "Replace token" in the PrintFerry web UI, or run `printferry rotate-token credentials.toml` on the server.
-2. Run `printferry-mcp setup <url>` again on each computer that uses PrintFerry.
+2. Run `uvx --from "git+https://github.com/benitezhm/printferry@main#subdirectory=mcp" printferry-mcp setup <url>` again on each computer that uses PrintFerry.
 
 The token file at `~/.config/printferry/token` is plain text readable by your user account, including by agents running as that user. This protects the chat history, not a compromised computer. PrintFerry serves plain HTTP — use a VPN or HTTPS reverse proxy for network security.
 
