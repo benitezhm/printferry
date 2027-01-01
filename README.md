@@ -62,6 +62,12 @@ See the [operations guide](docs/operations.md) for full setup. The short version
 ./printferry serve config.toml credentials.toml
 ```
 
+Retrieve your API token later with:
+
+```sh
+./printferry show-token credentials.toml
+```
+
 Use `--bind ADDRESS` to listen on a LAN or VPN IP instead of loopback.
 
 ## Agent integration
@@ -89,7 +95,7 @@ See the [API guide](docs/api-guide.md) and [OpenAPI spec](docs/openapi.yaml) for
 import requests, time
 
 BASE = "http://127.0.0.1:8787"
-TOKEN = "your-api-token"  # from `printferry init`
+TOKEN = "your-api-token"  # from `printferry init` or `printferry show-token`
 HEADERS = {"Authorization": f"Bearer {TOKEN}"}
 
 # 1. Discover printers

@@ -17,7 +17,7 @@ Set two environment variables:
 
 ```sh
 export PRINTFERRY_URL="http://your-printferry-host:8787"   # your PrintFerry instance
-export PRINTFERRY_TOKEN="your-api-token-here"        # from `printferry init`
+export PRINTFERRY_TOKEN="your-api-token-here"        # from `printferry init` or `printferry show-token`
 ```
 
 ## Claude Desktop

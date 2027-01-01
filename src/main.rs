@@ -269,6 +269,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         (&args[..], None)
     };
     let (mut cfg, auth, demo) = match args {
+        [cmd, path] if cmd == "show-token" => {
+            let cred = load(path)?;
+            println!("{}", cred.token());
+            return Ok(());
+        }
         [cmd, path] if cmd == "init" => {
             if !std::io::stdout().is_terminal() {
                 return Err("Use an interactive terminal".into());
@@ -307,7 +312,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         ),
         _ => {
             return Err(
-                "Usage: printferry --demo [HASH_FILE] | init HASH_FILE | serve CONFIG HASH_FILE  [--bind ADDRESS]"
+                "Usage: printferry --demo [HASH_FILE] | init CRED_FILE | show-token CRED_FILE | serve CONFIG CRED_FILE  [--bind ADDRESS]"
                     .into(),
             );
         }
