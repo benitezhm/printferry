@@ -121,13 +121,24 @@ print(f"Final status: {job['status']}")
 
 ### MCP server
 
-Install the MCP server for Claude Desktop or Claude Code:
+Install the MCP server for Claude Desktop or Claude Code (no need to clone the repo):
 
 ```sh
-cd mcp && pip install .
+uv tool install "printferry-mcp @ git+https://github.com/benitezhm/printferry#subdirectory=mcp"
 ```
 
-Configure your MCP client with `PRINTFERRY_URL` and `PRINTFERRY_TOKEN` environment variables. See [mcp/README.md](mcp/README.md) for setup examples.
+Add to Claude Code (token file keeps the secret out of your transcript):
+
+```sh
+printferry show-token credentials.toml > ~/.config/printferry/token
+
+claude mcp add printferry -s user \
+  -e PRINTFERRY_URL=http://your-host:8787 \
+  -e PRINTFERRY_TOKEN_FILE=~/.config/printferry/token \
+  -- printferry-mcp
+```
+
+See [mcp/README.md](mcp/README.md) for Claude Desktop setup and full details.
 
 Available tools: `list_printers`, `print_document`, `get_job_status`.
 

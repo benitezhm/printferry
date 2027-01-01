@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.1.7] - 2027-01-01
+
+### Added
+
+- MCP: `PRINTFERRY_TOKEN_FILE` support — read token from a file instead of passing it directly, keeping it out of chat transcripts.
+- MCP: one-command install without cloning the repo (`uv tool install "printferry-mcp @ git+https://github.com/benitezhm/printferry#subdirectory=mcp"`).
+- MCP: actionable error messages for missing config, auth failures, and connection errors.
+- MCP: auto-select first accepting printer and preset when not specified.
+- MCP: automatic idempotency key derived from file content when not provided.
+
 ## [0.1.6] - 2027-01-01
 
 ### Added
