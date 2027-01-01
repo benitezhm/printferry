@@ -288,18 +288,20 @@ impl Adapter for Cups {
         {
             let cache = self.cache.lock().unwrap();
             if let Some((at, status)) = cache.get(q)
-                && at.elapsed() < Duration::from_secs(15) {
-                    return *status;
-                }
+                && at.elapsed() < Duration::from_secs(15)
+            {
+                return *status;
+            }
         }
         let result = match run("/usr/bin/lpstat", &["-h", self.host, "-p", q, "-a", q], &[]).await {
             Some(s) => parse_availability(&s, q),
             None => {
                 let cache = self.cache.lock().unwrap();
                 if let Some((at, status)) = cache.get(q)
-                    && at.elapsed() < Duration::from_secs(120) {
-                        return *status;
-                    }
+                    && at.elapsed() < Duration::from_secs(120)
+                {
+                    return *status;
+                }
                 Availability::Unknown
             }
         };
