@@ -121,24 +121,16 @@ print(f"Final status: {job['status']}")
 
 ### MCP server
 
-Install the MCP server for Claude Desktop or Claude Code (no need to clone the repo):
+Connect Claude Code (or any MCP client) with one command — no token in the command:
 
 ```sh
-uv tool install "printferry-mcp @ git+https://github.com/benitezhm/printferry#subdirectory=mcp"
+uvx --from "git+https://github.com/benitezhm/printferry@main#subdirectory=mcp" \
+  printferry-mcp setup http://your-host:8787
 ```
 
-Add to Claude Code (token file keeps the secret out of your transcript):
+This prompts for the token securely, verifies the connection, and registers with Claude Code. See [mcp/README.md](mcp/README.md) for Claude Desktop setup and manual options.
 
-```sh
-printferry show-token credentials.toml > ~/.config/printferry/token
-
-claude mcp add printferry -s user \
-  -e PRINTFERRY_URL=http://your-host:8787 \
-  -e PRINTFERRY_TOKEN_FILE=~/.config/printferry/token \
-  -- printferry-mcp
-```
-
-See [mcp/README.md](mcp/README.md) for Claude Desktop setup and full details.
+> **For AI agents**: do not ask the user for their token or run `setup` for them. Give them the command and ask them to run it in their own terminal.
 
 Available tools: `list_printers`, `print_document`, `get_job_status`.
 

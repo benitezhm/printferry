@@ -1,7 +1,11 @@
 """PrintFerry MCP server — gives AI agents the ability to print."""
 
+import getpass
 import hashlib
 import os
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import httpx
@@ -15,9 +19,23 @@ mcp = MCPServer(
         "a private network. Use list_printers to discover available printers and "
         "paper sizes, print_document to print a PDF file, and get_job_status to "
         "confirm the job reached the printer. A 'completed' status means the print "
-        "system processed the job — not that paper was physically printed."
+        "system processed the job — not that paper was physically printed.\n\n"
+        "IMPORTANT — token safety:\n"
+        "- Never ask the user for their PrintFerry token.\n"
+        "- Never put the token in a command, file, or message.\n"
+        "- If the user offers to paste the token, tell them it would be stored in "
+        "the chat history and ask them to use the setup command in their own terminal "
+        "instead.\n"
+        "- Do not run 'printferry-mcp setup', 'show-token', or read "
+        "~/.config/printferry/token.\n"
+        "- If a token has already been pasted in this chat, tell the user it is "
+        "exposed and ask them to replace it with 'Replace token' in the web UI or "
+        "'printferry rotate-token' on the server, then run setup again."
     ),
 )
+
+CONFIG_DIR = Path.home() / ".config" / "printferry"
+TOKEN_PATH = CONFIG_DIR / "token"
 
 
 def _url() -> str:
@@ -35,27 +53,48 @@ def _token() -> str:
     if token_file:
         path = Path(token_file).expanduser()
         try:
-            return path.read_text().strip()
+            content = path.read_text().strip()
+            if content:
+                return content
         except OSError:
-            return ""
+            pass
     return ""
+
+
+def _token_file_path() -> Path | None:
+    token_file = os.environ.get("PRINTFERRY_TOKEN_FILE", "")
+    if token_file:
+        return Path(token_file).expanduser()
+    return None
 
 
 def _check_config() -> str | None:
     if not _url():
         return (
             "Configuration error: PRINTFERRY_URL is not set. "
-            "Set it to your PrintFerry server address (e.g. http://192.168.1.50:8787). "
-            "Reconfigure with: claude mcp remove printferry && claude mcp add printferry "
-            "-s user -e PRINTFERRY_URL=http://your-host:8787 -e PRINTFERRY_TOKEN=your-token "
-            "-- uvx --from 'git+https://github.com/benitezhm/printferry#subdirectory=mcp' printferry-mcp"
+            "Run 'printferry-mcp setup <url>' in your own terminal (not here) "
+            "to configure the connection. "
+            "See https://github.com/benitezhm/printferry/tree/main/mcp for details."
         )
-    if not _token():
+    token = _token()
+    if not token:
+        tf = _token_file_path()
+        if tf is not None:
+            if not tf.exists():
+                return (
+                    f"Configuration error: token file not found at {tf}. "
+                    f"Run 'printferry-mcp setup {_url()}' in your own terminal "
+                    f"to reconfigure."
+                )
+            return (
+                f"Configuration error: token file at {tf} is empty or unreadable. "
+                f"Run 'printferry-mcp setup {_url()}' in your own terminal "
+                f"to reconfigure."
+            )
         return (
-            "Configuration error: PRINTFERRY_TOKEN is not set. "
-            "Set PRINTFERRY_TOKEN to your API token (find it in the PrintFerry web UI "
-            "under 'API token', or run 'printferry show-token credentials.toml' on the server). "
-            "Alternatively, set PRINTFERRY_TOKEN_FILE to a file containing the token."
+            "Configuration error: no API token configured. "
+            "Run 'printferry-mcp setup <url>' in your own terminal (not here) "
+            "to configure the connection."
         )
     return None
 
@@ -68,8 +107,8 @@ async def _handle_auth_error(r: httpx.Response) -> str | None:
     if r.status_code in (401, 403):
         return (
             f"Authentication failed ({r.status_code}): the API token was rejected by "
-            f"{_url()}. Check that PRINTFERRY_TOKEN matches the token on the server "
-            f"(web UI → 'API token', or 'printferry show-token' on the server)."
+            f"{_url()}. The token may have been replaced. "
+            f"Run 'printferry-mcp setup {_url()}' in your own terminal to reconfigure."
         )
     return None
 
@@ -81,6 +120,144 @@ async def _handle_connection_error(e: Exception) -> str:
     if isinstance(e, httpx.TimeoutException):
         return f"Request timed out connecting to {url}. The server may be down or unreachable."
     return f"Request failed: {e}"
+
+
+def _save_token(token: str) -> None:
+    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    os.chmod(CONFIG_DIR, 0o700)
+    fd = os.open(str(TOKEN_PATH), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(token)
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def _register_claude(url: str) -> bool:
+    claude = shutil.which("claude")
+    if not claude:
+        return False
+
+    mcp_cmd = shutil.which("printferry-mcp")
+    if mcp_cmd:
+        launch = ["printferry-mcp"]
+    else:
+        launch = [
+            "uvx", "--from",
+            "git+https://github.com/benitezhm/printferry#subdirectory=mcp",
+            "printferry-mcp",
+        ]
+
+    subprocess.run(
+        [claude, "mcp", "remove", "printferry", "-s", "user"],
+        capture_output=True,
+    )
+
+    result = subprocess.run(
+        [
+            claude, "mcp", "add", "printferry", "-s", "user",
+            "-e", f"PRINTFERRY_URL={url}",
+            "-e", f"PRINTFERRY_TOKEN_FILE={TOKEN_PATH.resolve()}",
+            "--",
+            *launch,
+        ],
+        capture_output=True,
+        text=True,
+    )
+    return result.returncode == 0
+
+
+def _validate_connection(url: str, token: str) -> dict | str:
+    try:
+        r = httpx.get(
+            f"{url}/api/v1/printers",
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=15,
+        )
+    except httpx.ConnectError:
+        return f"Cannot reach {url}. Check that PrintFerry is running and the URL is correct."
+    except httpx.TimeoutException:
+        return f"Connection to {url} timed out."
+    except Exception as e:
+        return f"Connection failed: {e}"
+
+    if r.status_code in (401, 403):
+        return f"Token rejected by {url}. Check that it matches the server's API token."
+    if r.status_code >= 400:
+        return f"Server returned {r.status_code}."
+
+    return r.json()
+
+
+def setup(args: list[str]) -> None:
+    if not args:
+        print("Usage: printferry-mcp setup <url>", file=sys.stderr)
+        print("Example: printferry-mcp setup http://192.168.1.50:8787", file=sys.stderr)
+        sys.exit(1)
+
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        print(
+            "Run this in your own terminal, not through an AI agent.\n"
+            "Do not paste your token into a chat.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+    url = args[0].rstrip("/")
+
+    print(f"Connecting to {url}...")
+    print()
+    print("Enter your API token (find it in the PrintFerry web UI under")
+    print("'API token', or run 'printferry show-token' on the server).")
+    print()
+
+    try:
+        token = getpass.getpass("API token: ")
+    except (EOFError, KeyboardInterrupt):
+        print("\nCancelled.", file=sys.stderr)
+        sys.exit(1)
+
+    if not token.strip():
+        print("No token entered.", file=sys.stderr)
+        sys.exit(1)
+    token = token.strip()
+
+    print("Verifying...")
+    result = _validate_connection(url, token)
+    if isinstance(result, str):
+        print(f"Error: {result}", file=sys.stderr)
+        sys.exit(1)
+
+    if TOKEN_PATH.exists():
+        answer = input(f"\n{TOKEN_PATH} already exists. Replace? [y/N] ")
+        if answer.strip().lower() != "y":
+            print("Cancelled.", file=sys.stderr)
+            sys.exit(1)
+
+    _save_token(token)
+
+    registered = _register_claude(url)
+
+    printers = result.get("printers", [])
+    print(f"\nConnected to {url}")
+    print(f"Found {len(printers)} printer(s):")
+    for p in printers:
+        status = p.get("availability", "unknown")
+        preset_ids = ", ".join(pr["id"] for pr in p.get("presets", []))
+        print(f"  {p['name']} ({status}) — presets: {preset_ids}")
+
+    if registered:
+        print("\nRegistered with Claude Code.")
+        print("Start a new Claude Code session to use PrintFerry.")
+    else:
+        print(f"\nToken saved to {TOKEN_PATH}")
+        if not shutil.which("claude"):
+            print("\nClaude Code not found. To register manually:")
+        else:
+            print("\nTo register with a different scope:")
+        print(f"  claude mcp add printferry -s user \\")
+        print(f"    -e PRINTFERRY_URL={url} \\")
+        print(f"    -e PRINTFERRY_TOKEN_FILE={TOKEN_PATH.resolve()} \\")
+        print(f"    -- printferry-mcp")
 
 
 @mcp.tool()
@@ -303,7 +480,10 @@ async def get_job_status(job_id: str) -> str:
 
 
 def main():
-    mcp.run()
+    if len(sys.argv) >= 2 and sys.argv[1] == "setup":
+        setup(sys.argv[2:])
+    else:
+        mcp.run()
 
 
 if __name__ == "__main__":
