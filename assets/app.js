@@ -87,11 +87,16 @@ function start() {
   };
   byId('copy-token').onclick = () => {
     const text = byId('token-value').textContent;
-    if (text && text !== 'Loading…') {
-      navigator.clipboard.writeText(text);
-      byId('copy-token').textContent = 'Copied';
-      setTimeout(() => byId('copy-token').textContent = 'Copy', 2000);
-    }
+    if (!text || text === 'Loading…') return;
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.cssText = 'position:fixed;opacity:0';
+    document.body.append(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    byId('copy-token').textContent = 'Copied';
+    setTimeout(() => byId('copy-token').textContent = 'Copy', 2000);
   };
   function destination(keep) {
     const p = selected(), previous = preset.value;
