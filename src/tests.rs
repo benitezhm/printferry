@@ -555,3 +555,50 @@ fn bind_rejects_loopback_and_unspecified() {
     assert!(parse_bind("10.0.0.1").is_ok());
     assert!(parse_bind("100.64.0.1").is_ok());
 }
+
+#[tokio::test]
+async fn clear_jobs() {
+    let (r, _, t) = setup(Demo::default());
+    let (s, _) = call(&r, post(&t, "x", "Thermal", "label", "1", MIME, PDF)).await;
+    assert_eq!(s, 202);
+    assert_eq!(
+        call(
+            &r,
+            Request::get("/api/v1/jobs")
+                .header("Authorization", format!("Bearer {t}"))
+                .body(Body::empty())
+                .unwrap()
+        )
+        .await
+        .1["jobs"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    let (s, data) = call(
+        &r,
+        Request::delete("/api/v1/jobs")
+            .header("Authorization", format!("Bearer {t}"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(s, 200);
+    assert_eq!(data["cleared"], 1);
+    assert_eq!(
+        call(
+            &r,
+            Request::get("/api/v1/jobs")
+                .header("Authorization", format!("Bearer {t}"))
+                .body(Body::empty())
+                .unwrap()
+        )
+        .await
+        .1["jobs"]
+            .as_array()
+            .unwrap()
+            .len(),
+        0
+    );
+}

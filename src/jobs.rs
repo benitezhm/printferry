@@ -96,6 +96,15 @@ async fn history<A: Adapter>(s: Shared<A>, id: Option<String>) -> Result<Vec<Val
 pub async fn list<A: Adapter>(State(s): State<Shared<A>>) -> Result<Json<Value>, Error> {
     Ok(Json(json!({"jobs":history(s,None).await?})))
 }
+pub async fn clear<A: Adapter>(State(s): State<Shared<A>>) -> Json<Value> {
+    let count = {
+        let mut jobs = s.jobs.lock().unwrap();
+        let n = jobs.len();
+        jobs.clear();
+        n
+    };
+    Json(json!({"cleared": count}))
+}
 pub async fn one<A: Adapter>(
     State(s): State<Shared<A>>,
     Path(id): Path<String>,
