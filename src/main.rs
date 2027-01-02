@@ -73,7 +73,7 @@ async fn guard<A: Adapter + 'static>(
             } else {
                 access.csrf(h).ok_or_else(unauthorized)?
             };
-            if req.method() == "POST"
+            if matches!(req.method().as_str(), "POST" | "DELETE")
                 && (header(h, "origin") != s.cfg.origin || header(h, "x-csrf-token") != csrf)
             {
                 return Err(error(
@@ -253,7 +253,12 @@ fn router<A: Adapter + 'static>(s: Shared<A>) -> Router {
     let limit = s.cfg.max_mib * 1024 * 1024 + 16384;
     let routes = Router::new()
         .route("/printers", get(jobs::printers::<A>))
-        .route("/jobs", get(jobs::list::<A>).post(jobs::submit::<A>))
+        .route(
+            "/jobs",
+            get(jobs::list::<A>)
+                .post(jobs::submit::<A>)
+                .delete(jobs::clear::<A>),
+        )
         .route("/jobs/{id}", get(jobs::one::<A>));
     Router::new()
         .route("/", get(home::<A>))

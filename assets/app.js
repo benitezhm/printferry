@@ -20,10 +20,11 @@ function message(text, error = false) {
   byId('message').textContent = text;
   byId('message').classList.toggle('error', error);
 }
-async function request(path, body, key) {
+async function request(path, body, key, method) {
   const headers = {'X-CSRF-Token': document.body.dataset.csrf};
   if (key) headers['Idempotency-Key'] = key;
-  const response = await fetch('/ui/' + path, {method: body === undefined ? 'GET' : 'POST', headers, body});
+  if (!method) method = body === undefined ? 'GET' : 'POST';
+  const response = await fetch('/ui/' + path, {method, headers, body});
   if (response.status === 401 && path !== 'login') location.reload();
   const data = await response.json();
   if (!response.ok) throw new Error(data.message);
@@ -247,6 +248,12 @@ function start() {
     } finally { loading = false; controls(); }
   }
   byId('refresh').onclick = () => refresh();
+  byId('clear-jobs').onclick = async () => {
+    try {
+      await request('jobs', undefined, undefined, 'DELETE');
+      display([]);
+    } catch (e) { message(e.message, true); }
+  };
   document.onvisibilitychange = () => {
     clearTimeout(timer);
     if (!document.hidden && !sending) refresh();
