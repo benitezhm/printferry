@@ -18,7 +18,7 @@ jobs:
       - run: cargo build --locked --release
       - run: python3 tests/restart.py target/release/printferry
       - uses: astral-sh/setup-uv@v4
-      - run: uvx --with httpx --with "mcp[cli]" pytest mcp/test_setup.py -v
+      - run: uvx --with httpx --with "mcp[cli]" pytest mcp/test_setup.py mcp/test_tools.py -v
       - run: cargo build --locked --release --target aarch64-unknown-linux-musl
         env:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
