@@ -12,6 +12,7 @@ from pathlib import Path
 
 import httpx
 from mcp.server.mcpserver import MCPServer
+from mcp.types import ToolAnnotations
 
 mcp = MCPServer(
     "printferry",
@@ -292,7 +293,12 @@ def setup(args: list[str]) -> None:
         print(manual_cmd)
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(
+    readOnlyHint=True,
+    destructiveHint=False,
+    idempotentHint=True,
+    openWorldHint=False,
+))
 async def list_printers() -> str:
     """List available printers, their status, and paper presets.
 
@@ -332,7 +338,12 @@ async def list_printers() -> str:
     return "\n".join(lines)
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(
+    readOnlyHint=False,
+    destructiveHint=True,
+    idempotentHint=True,
+    openWorldHint=False,
+))
 async def print_document(
     file_path: str,
     queue: str | None = None,
@@ -458,7 +469,12 @@ async def print_document(
         return f"Error ({r.status_code}): {r.text}"
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(
+    readOnlyHint=True,
+    destructiveHint=False,
+    idempotentHint=True,
+    openWorldHint=False,
+))
 async def get_job_status(job_id: str) -> str:
     """Check the status of a print job.
 
