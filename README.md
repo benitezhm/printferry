@@ -31,12 +31,12 @@ Download from [GitHub releases](https://github.com/benitezhm/printferry/releases
 
 ```sh
 # x86_64 Linux
-curl -LO https://github.com/benitezhm/printferry/releases/latest/download/printferry-linux-x86_64
-chmod +x printferry-linux-x86_64 && mv printferry-linux-x86_64 printferry
+curl -LO https://github.com/benitezhm/printferry/releases/latest/download/printferry-x86_64
+chmod +x printferry-x86_64 && mv printferry-x86_64 printferry
 
 # aarch64 Linux (Raspberry Pi)
-curl -LO https://github.com/benitezhm/printferry/releases/latest/download/printferry-linux-aarch64
-chmod +x printferry-linux-aarch64 && mv printferry-linux-aarch64 printferry
+curl -LO https://github.com/benitezhm/printferry/releases/latest/download/printferry-aarch64
+chmod +x printferry-aarch64 && mv printferry-aarch64 printferry
 ```
 
 **Runtime dependencies** (not bundled): `pdfinfo` (poppler-utils) and `prlimit` (util-linux). For real printing, also `lp`, `lpstat`, `ipptool` (cups-client, cups-ipp-utils).
