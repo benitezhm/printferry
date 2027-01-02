@@ -78,6 +78,7 @@ select{appearance:none;cursor:pointer;padding-right:34px;text-overflow:ellipsis}
 .token-row{display:flex;align-items:center;gap:10px}
 .token-row code{flex:1;font-size:13px;padding:10px 12px;background:var(--bg);border:1px solid var(--border);border-radius:var(--r);word-break:break-all;user-select:all;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .token-row button{white-space:nowrap}
+#reveal-token{min-height:36px;padding:0 6px;margin-right:-6px}
 .danger-text{color:var(--danger);margin-top:8px}
 .danger-text:hover{opacity:.8;background:transparent}
 section{margin-top:30px}

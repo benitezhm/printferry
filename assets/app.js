@@ -88,18 +88,32 @@ function start() {
     setTimeout(() => btn.textContent = 'Copy', 2000);
   }
   const tokenBox = byId('token-box');
+  let fullToken = '', tokenRevealed = false;
+  function maskToken(t) { return t.length > 6 ? t.slice(0, 3) + '\u2009' + '*'.repeat(8) + '\u2009' + t.slice(-3) : t; }
+  function renderToken() {
+    byId('token-value').textContent = fullToken ? (tokenRevealed ? fullToken : maskToken(fullToken)) : 'Loading…';
+    const icon = byId('reveal-token').querySelector('use');
+    icon.setAttribute('href', tokenRevealed ? '#eye-off' : '#eye');
+    byId('reveal-token').setAttribute('aria-label', tokenRevealed ? 'Hide token' : 'Show token');
+  }
   byId('show-token').onclick = async () => {
     if (!tokenBox.hidden) { tokenBox.hidden = true; return; }
     tokenBox.hidden = false;
     try {
       const data = await request('token');
-      byId('token-value').textContent = data.token;
-    } catch (e) { byId('token-value').textContent = 'Unable to load token.'; }
+      fullToken = data.token;
+      tokenRevealed = false;
+      renderToken();
+    } catch (e) { fullToken = ''; byId('token-value').textContent = 'Unable to load token.'; }
+  };
+  byId('reveal-token').onclick = () => {
+    if (!fullToken) return;
+    tokenRevealed = !tokenRevealed;
+    renderToken();
   };
   byId('copy-token').onclick = () => {
-    const text = byId('token-value').textContent;
-    if (!text || text === 'Loading…') return;
-    copy(text, byId('copy-token'));
+    if (!fullToken) return;
+    copy(fullToken, byId('copy-token'));
   };
   byId('copy-setup').onclick = () => {
     copy(byId('setup-cmd').textContent, byId('copy-setup'));
@@ -108,7 +122,9 @@ function start() {
     if (!confirm('All connected agents will stop working until you give them the new token. This can\'t be undone. Continue?')) return;
     try {
       const data = await request('token/rotate', '');
-      byId('token-value').textContent = data.token;
+      fullToken = data.token;
+      tokenRevealed = false;
+      renderToken();
       message(data.message);
     } catch (e) { message(e.message, true); }
   };
