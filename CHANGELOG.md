@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.1.9] - 2027-01-02
+
+### Added
+
+- Clear jobs: `DELETE /api/v1/jobs` endpoint and "Clear" button in the web UI to reset the job list without restarting the service.
+
+### Fixed
+
+- CSRF enforcement now covers DELETE requests in addition to POST.
+
 ## [0.1.8] - 2027-01-02
 
 ### Changed
