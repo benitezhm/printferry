@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PrintFerry - Give your agents the ability to print</title>
+<meta name="description" content="Self-hosted print gateway with a web UI for people and a REST API and MCP server for AI agents. Runs on a Raspberry Pi or any Linux host.">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://benitezhm.github.io/printferry/">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PrintFerry">
+<meta property="og:title" content="PrintFerry - Give your agents the ability to print">
+<meta property="og:description" content="Self-hosted print gateway with a web UI, REST API and MCP server. No container, database or cloud dependency.">
+<meta property="og:url" content="https://benitezhm.github.io/printferry/">
+<meta property="og:image" content="https://benitezhm.github.io/printferry/demo.png">
+<meta property="og:image:width" content="1130">
+<meta property="og:image:height" content="600">
+<meta property="og:image:alt" content="PrintFerry sign-in screen next to an agent printing through the API">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root {
+  --bg: #ffffff; --alt: #f5f6f8; --card: #ffffff; --text: #111827; --muted: #556070;
+  --line: #e2e5ea; --accent: #2563eb; --link: #1d4ed8; --code-bg: #111827; --code-text: #e5e7eb; --code-dim: #9ca3af;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0c111b; --alt: #111827; --card: #161e2d; --text: #e8ebf0; --muted: #a3adbd;
+    --line: #273044; --link: #8ab4ff; --code-bg: #070b12;
+  }
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { background: var(--bg); color: var(--text); font: 1rem/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+a { color: var(--link); }
+a:focus-visible, button:focus-visible, pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { width: 100%; max-width: 62rem; margin: 0 auto; padding: 0 1.25rem; }
+header.wrap { text-align: center; padding-top: 3.5rem; padding-bottom: 2.5rem; }
+header img { width: 6rem; height: 6rem; }
+h1 { font-size: 1.15rem; margin-top: .5rem; color: var(--muted); }
+.tagline { font-size: clamp(2rem, 6vw, 3.25rem); line-height: 1.15; font-weight: 800; letter-spacing: -.025em; margin: 1rem auto; max-width: 18ch; text-wrap: balance; }
+.lede { color: var(--muted); max-width: 42rem; margin: 0 auto; font-size: 1.1rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: center; margin-top: 2rem; }
+.button { display: inline-block; padding: .65rem 1.4rem; border-radius: .5rem; border: 1px solid var(--line); text-decoration: none; font-weight: 600; color: var(--text); }
+.button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+figure img { display: block; width: 100%; height: auto; border-radius: .75rem; border: 1px solid var(--line); box-shadow: 0 1.5rem 3rem -1.5rem rgba(0,0,0,.35); }
+figcaption { text-align: center; color: var(--muted); font-size: .9rem; margin-top: .75rem; }
+section { padding: 4rem 0; }
+section.alt { background: var(--alt); margin-top: 3rem; }
+section.alt + section.plain { padding-bottom: 1rem; }
+h2 { font-size: 1.75rem; text-align: center; letter-spacing: -.015em; margin-bottom: 2rem; }
+.features { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; list-style: none; }
+.features li { background: var(--card); border: 1px solid var(--line); border-radius: .75rem; padding: 1.5rem; }
+.features svg { width: 2rem; height: 2rem; fill: none; stroke: var(--accent); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+h3 { font-size: 1.05rem; margin: .75rem 0 .35rem; }
+.features p, .step p, .note { color: var(--muted); }
+.flow { list-style: none; max-width: 30rem; margin: 0 auto; }
+.flow li { border: 1px solid var(--line); border-radius: .6rem; background: var(--card); padding: .9rem 1rem; text-align: center; }
+.flow li.core { border: 2px solid var(--accent); }
+.flow strong { display: block; }
+.flow span { color: var(--muted); font-size: .9rem; }
+.flow li + li { margin-top: 2.25rem; position: relative; }
+.flow li + li::before { content: ""; position: absolute; left: 50%; top: -1.9rem; width: .5rem; height: .5rem; border: solid var(--accent); border-width: 0 2px 2px 0; transform: translate(-50%, .5rem) rotate(45deg); }
+.flow li + li::after { content: ""; position: absolute; left: 50%; top: -1.9rem; width: 2px; height: 1.35rem; background: var(--accent); transform: translateX(-50%); }
+.flow li.core + li::before, .flow li.core + li::after { top: -1.95rem; }
+.step { max-width: 46rem; margin: 0 auto 2.5rem; }
+.step h3 { margin-top: 0; font-size: 1.2rem; }
+.code { position: relative; margin: .75rem 0; }
+pre { background: var(--code-bg); color: var(--code-text); border: 1px solid var(--line); border-radius: .6rem; padding: 2.75rem 1rem 1rem; overflow-x: auto; font: .85rem/1.7 var(--mono); }
+code { font-family: var(--mono); font-size: .92em; }
+pre code { font-size: inherit; }
+pre .c { color: var(--code-dim); }
+.copy { position: absolute; top: .5rem; right: .5rem; font: inherit; font-size: .8rem; padding: .15rem .65rem; border-radius: .35rem; border: 1px solid #4b5563; background: #1f2937; color: #e5e7eb; cursor: pointer; }
+.links { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; list-style: none; }
+footer { border-top: 1px solid var(--line); padding: 2rem 0; margin-top: 2rem; text-align: center; color: var(--muted); font-size: .9rem; }
+</style>
+</head>
+<body>
+<header class="wrap">
+  <img src="logo.svg" alt="" width="96" height="96">
+  <h1>PrintFerry</h1>
+  <p class="tagline">Give your agents the ability to print.</p>
+  <p class="lede">PrintFerry is a self-hosted print gateway that lets humans print from a phone or browser, and gives AI agents a REST API and MCP server to print documents programmatically. A single Rust binary of about 2.5 MB runs on a Raspberry Pi or any Linux host &mdash; no container, database, or cloud dependency.</p>
+  <nav class="actions" aria-label="Get started">
+    <a class="button primary" href="#quick-start">Quick start</a>
+    <a class="button" href="https://github.com/benitezhm/printferry">View on GitHub</a>
+  </nav>
+</header>
+
+<main>
+<figure class="wrap">
+  <img src="demo.png" width="1130" height="600" alt="Left: the PrintFerry web sign-in screen in demo mode. Right: a terminal where an agent discovers printers, prints a shipping label and checks the job status.">
+  <figcaption>The web UI for people, the API for agents.</figcaption>
+</figure>
+
+<section class="alt" aria-labelledby="features-title">
+<div class="wrap">
+  <h2 id="features-title">Features</h2>
+  <ul class="features">
+    <li>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>
+      <h3>Web UI</h3>
+      <p>Mobile-first PDF upload, printer selection and job tracking.</p>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6M14 4l-4 16"/></svg>
+      <h3>REST API</h3>
+      <p>Authenticated endpoints, idempotency keys and an OpenAPI spec.</p>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2v5M15 2v5M6 7h12v4a6 6 0 0 1-12 0zM12 17v5"/></svg>
+      <h3>MCP server</h3>
+      <p>One-command setup for Claude Code; works with other MCP clients too.</p>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8l10 10-8 8L3 11z"/><circle cx="7.5" cy="7.5" r="1.25"/></svg>
+      <h3>Thermal label support</h3>
+      <p>Shipping labels validated with the Polono PL60.</p>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.500-2-8-6-8-11V5zM8.500 12l2.5 2.500 4.500-5"/></svg>
+      <h3>Secure by default</h3>
+      <p>Loopback bind, bearer authentication, CSRF protection and rate limiting.</p>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.500"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>
+      <h3>Tiny footprint</h3>
+      <p>A static binary of about 2.5 MB that runs on 512 MB of RAM.</p>
+    </li>
+  </ul>
+</div>
+</section>
+
+<section aria-labelledby="architecture-title">
+<div class="wrap">
+  <h2 id="architecture-title">Architecture</h2>
+  <ol class="flow">
+    <li><strong>Human (browser) / AI agent (API, MCP)</strong></li>
+    <li><strong>Private network</strong><span>LAN, VPN, reverse proxy</span></li>
+    <li class="core"><strong>PrintFerry</strong><span>Authentication, validation, job tracking</span></li>
+    <li><strong>Print system (CUPS)</strong><span>Spooling, drivers</span></li>
+    <li><strong>Printer</strong><span>Labels, documents and more</span></li>
+  </ol>
+</div>
+</section>
+
+<section class="alt" id="quick-start" aria-labelledby="quick-start-title">
+<div class="wrap">
+  <h2 id="quick-start-title">Quick start</h2>
+
+  <article class="step">
+    <h3>1. Try demo mode</h3>
+    <p>No printer needed. You need <code>pdfinfo</code> (poppler-utils) and <code>prlimit</code> (util-linux). On a Raspberry Pi, use the <code>aarch64</code> file instead of <code>x86_64</code>.</p>
+    <div class="code"><pre tabindex="0"><code>curl -L -o printferry \
+  https://github.com/benitezhm/printferry/releases/latest/download/printferry-x86_64
+chmod +x printferry
+./printferry --demo</code></pre></div>
+    <p>Open <code>http://127.0.0.1:8787</code> and sign in with the temporary password shown in the terminal. For a real printer, follow the <a href="https://github.com/benitezhm/printferry/blob/main/docs/operations.md">operations guide</a>.</p>
+  </article>
+
+  <article class="step">
+    <h3>2. Connect your agent</h3>
+    <p>Run this in your own terminal, not through an agent. It prompts for your API token with hidden input, so the token stays out of the chat history.</p>
+    <div class="code"><pre tabindex="0"><code>uvx --from "git+https://github.com/benitezhm/printferry@main#subdirectory=mcp" \
+  printferry-mcp setup http://your-host:8787</code></pre></div>
+    <p>The server listens on loopback only. To reach it from another machine, start it with <code>--bind</code> on a LAN or VPN address. It serves plain HTTP, so use a VPN or an HTTPS reverse proxy.</p>
+  </article>
+
+  <article class="step">
+    <h3>3. Or call the REST API</h3>
+    <div class="code"><pre tabindex="0"><code><span class="c"># Discover printers</span>
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8787/api/v1/printers
+
+<span class="c"># Print a PDF (use a queue and preset from the response above)</span>
+curl -H "Authorization: Bearer $TOKEN" \
+  -F "file=@label.pdf;type=application/pdf" \
+  -F queue=Polono-PL60 -F preset=label -F copies=1 \
+  http://127.0.0.1:8787/api/v1/jobs
+
+<span class="c"># Check job status (use the id from the response above)</span>
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8787/api/v1/jobs/JOB_ID</code></pre></div>
+    <p class="note">A <code>completed</code> status means the print system processed the job. It does not prove that paper came out of the printer.</p>
+  </article>
+</div>
+</section>
+
+<section class="plain" aria-labelledby="links-title">
+<div class="wrap">
+  <h2 id="links-title">Learn more</h2>
+  <ul class="links">
+    <li><a class="button" href="https://github.com/benitezhm/printferry">GitHub repository</a></li>
+    <li><a class="button" href="https://github.com/benitezhm/printferry/releases">Releases</a></li>
+    <li><a class="button" href="https://github.com/benitezhm/printferry/blob/main/docs/api-guide.md">API docs</a></li>
+    <li><a class="button" href="https://github.com/benitezhm/printferry/blob/main/docs/operations.md">Operations guide</a></li>
+    <li><a class="button" href="https://github.com/benitezhm/printferry/blob/main/CHANGELOG.md">Changelog</a></li>
+  </ul>
+</div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">PrintFerry is released under the <a href="https://github.com/benitezhm/printferry/blob/main/LICENSE">Apache License 2.0</a>.</div>
+</footer>
+
+<script>
+if (navigator.clipboard) {
+  document.querySelectorAll(".code").forEach(function (box) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "copy";
+    button.textContent = "Copy";
+    button.addEventListener("click", function () {
+      navigator.clipboard.writeText(box.querySelector("code").textContent).then(function () {
+        button.textContent = "Copied";
+        setTimeout(function () { button.textContent = "Copy"; }, 1500);
+      });
+    });
+    box.appendChild(button);
+  });
+}
+</script>
+</body>
+</html>
