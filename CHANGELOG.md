@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.1.8] - 2027-01-02
+
+### Changed
+
+- Web UI: API token is masked by default (`d02 ******** fd9`). Eye toggle to reveal; copy always copies the full value.
+
 ## [0.1.7] - 2027-01-01
 
 ### Added
@@ -106,6 +112,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - No shell interpolation, no arbitrary CUPS options, no default credentials.
 - Refuses to run as root.
 
+[0.1.8]: https://github.com/benitezhm/printferry/releases/tag/v0.1.8
 [0.1.7]: https://github.com/benitezhm/printferry/releases/tag/v0.1.7
 [0.1.6]: https://github.com/benitezhm/printferry/releases/tag/v0.1.6
 [0.1.5]: https://github.com/benitezhm/printferry/releases/tag/v0.1.5
